@@ -1,0 +1,192 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AdminScreen, Banner, Card, ChipGroup, SmallButton, StatusPill } from '@/components/admin-ui';
+import { Font } from '@/constants/theme';
+import { useBackOffice } from '@/hooks/use-back-office';
+import {
+  listBookings,
+  listTours,
+  setBookingStatus,
+  type AdminBooking,
+  type AdminTour,
+} from '@/lib/admin-api';
+import { formatBaht, formatShortThaiDate, formatThaiDate } from '@/lib/format';
+import { useTours } from '@/store/tours';
+import { makeStyles } from '@/theme/theme-provider';
+
+const FILTERS = ['all', 'pending', 'paid', 'cancelled'] as const;
+type Filter = (typeof FILTERS)[number];
+const FILTER_LABEL: Record<Filter, string> = {
+  all: 'ทั้งหมด',
+  pending: 'รอชำระ',
+  paid: 'ชำระแล้ว',
+  cancelled: 'ยกเลิก',
+};
+
+export default function AdminBookings() {
+  const styles = useStyles();
+  const params = useLocalSearchParams<{ tour?: string; departure?: string }>();
+  const { refresh: refreshCustomerTours } = useTours();
+  const scope = useBackOffice();
+  const platform = scope.mode === 'platform';
+  const agencyId = scope.agencyId;
+
+  const [bookings, setBookings] = useState<AdminBooking[] | null>(null);
+  const [tours, setTours] = useState<AdminTour[]>([]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [b, t] = await Promise.all([
+      listBookings({ tourId: params.tour, departure: params.departure, agencyId }),
+      listTours(agencyId),
+    ]);
+    return { b, t };
+  }, [params.tour, params.departure, agencyId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      load().then(({ b, t }) => {
+        if (cancelled) return;
+        setError(b.error ?? t.error);
+        if (b.data) setBookings(b.data);
+        if (t.data) setTours(t.data);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [load]),
+  );
+
+  const change = async (id: string, status: 'paid' | 'cancelled') => {
+    setBusyId(id);
+    setError(null);
+    const res = await setBookingStatus(id, status);
+    if (res.error) setError(res.error);
+    const { b } = await load();
+    if (b.data) setBookings(b.data);
+    setBusyId(null);
+    if (status === 'cancelled') refreshCustomerTours(); // ที่นั่งถูกคืน
+  };
+
+  const tourTitle = (id: string) => tours.find((t) => t.id === id)?.title ?? id;
+  const list = (bookings ?? []).filter((b) => filter === 'all' || b.status === filter);
+  const scoped = params.tour
+    ? `${tourTitle(params.tour)}${params.departure ? ` · ${formatThaiDate(params.departure)}` : ''}`
+    : undefined;
+
+  const active = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  const people = active.reduce((n, b) => n + b.adults + b.children, 0);
+
+  return (
+    <AdminScreen title="การจอง" subtitle={scoped ?? 'ทุกทัวร์'}>
+      {scoped && (
+        <View style={styles.rowStart}>
+          <SmallButton title="ดูการจองทุกทัวร์" onPress={() => router.setParams({ tour: '', departure: '' })} />
+        </View>
+      )}
+      {error && <Banner kind="error">{error}</Banner>}
+
+      <ChipGroup
+        options={FILTERS}
+        value={filter}
+        onChange={setFilter}
+        label={(f) =>
+          `${FILTER_LABEL[f]} (${(bookings ?? []).filter((b) => f === 'all' || b.status === f).length})`
+        }
+      />
+      {scoped && bookings && (
+        <Text style={styles.muted}>
+          ผู้เดินทางที่ยังไม่ยกเลิก {people} ท่าน จาก {active.length} การจอง
+        </Text>
+      )}
+
+      {bookings === null && <Text style={styles.muted}>กำลังโหลด…</Text>}
+      {bookings !== null && list.length === 0 && <Text style={styles.muted}>ไม่มีรายการ</Text>}
+
+      {list.map((b) => (
+        <Card key={b.id}>
+          <View style={styles.head}>
+            <View style={styles.flex}>
+              <Text style={styles.name}>{b.contact_name}</Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`โทรหา ${b.contact_name}`}
+                onPress={() => Linking.openURL(`tel:${b.contact_phone}`)}
+                hitSlop={6}>
+                <Text style={styles.phone}>{formatPhone(b.contact_phone)}</Text>
+              </Pressable>
+            </View>
+            <StatusPill status={b.status} label={b.checked_in_at ? 'เช็กอินแล้ว' : undefined} />
+          </View>
+          <Text style={styles.body}>
+            {tourTitle(b.tour_id)} · ออกเดินทาง {formatShortThaiDate(b.departure)}
+          </Text>
+          <Text style={styles.muted}>
+            ผู้ใหญ่ {b.adults} · เด็ก {b.children} · {formatBaht(b.total)} · {b.code} · จองเมื่อ{' '}
+            {formatShortThaiDate(b.created_at.slice(0, 10))}
+            {b.discount_pct ? ` · ดีล -${b.discount_pct}%` : ''}
+          </Text>
+          {b.status === 'cancelled' && b.refund_amount != null && (
+            <Text style={styles.body}>
+              {b.cancelled_by === 'customer' ? 'ลูกค้ายกเลิกเอง' : 'ยกเลิกโดยหลังบ้าน'} · คืนเงิน {formatBaht(b.refund_amount)}
+              {b.agency_payout > 0 ? ` · เอเจนซียังได้รับ ${formatBaht(b.agency_payout)}` : ''}
+            </Text>
+          )}
+          {b.status !== 'cancelled' && (
+            <Text style={styles.muted}>
+              {platform
+                ? `ค่าคอมมิชชัน ${formatBaht(b.commission)} · ต้องโอนให้เอเจนซี ${formatBaht(b.agency_payout)}`
+                : `คุณจะได้รับ ${formatBaht(b.agency_payout)} (หักค่าคอมมิชชัน ${formatBaht(b.commission)})`}
+            </Text>
+          )}
+          {(platform ? b.status !== 'cancelled' : b.status === 'pending') && (
+            <View style={styles.actions}>
+              {platform && b.status === 'pending' && (
+                <SmallButton
+                  title="ยืนยันรับเงินแล้ว"
+                  variant="lime"
+                  confirm="แตะอีกครั้งเพื่อยืนยัน"
+                  disabled={busyId === b.id}
+                  onPress={() => change(b.id, 'paid')}
+                />
+              )}
+              <SmallButton
+                title={b.status === 'paid' ? 'ยกเลิกและคืนเงินเต็มจำนวน' : 'ยกเลิกการจอง'}
+                variant="danger"
+                confirm={
+                  b.status === 'paid'
+                    ? `แตะอีกครั้ง: คืนเงิน ${formatBaht(b.total)} ให้ลูกค้า`
+                    : 'แตะอีกครั้ง: ยกเลิกและคืนที่นั่ง'
+                }
+                disabled={busyId === b.id}
+                onPress={() => change(b.id, 'cancelled')}
+              />
+            </View>
+          )}
+        </Card>
+      ))}
+    </AdminScreen>
+  );
+}
+
+function formatPhone(p: string) {
+  return p.length === 10 ? `${p.slice(0, 3)}-${p.slice(3, 6)}-${p.slice(6)}` : p;
+}
+
+const useStyles = makeStyles((C) =>
+  StyleSheet.create({
+    flex: { flex: 1, minWidth: 0 },
+    rowStart: { flexDirection: 'row' },
+    head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    name: { fontFamily: Font.displaySemi, fontSize: 16, lineHeight: 24, color: C.text },
+    phone: { fontFamily: Font.medium, fontSize: 14, color: C.text, textDecorationLine: 'underline' },
+    body: { fontFamily: Font.medium, fontSize: 14, lineHeight: 22, color: C.text },
+    muted: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  }),
+);

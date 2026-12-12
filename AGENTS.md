@@ -1,3 +1,5 @@
+**Project context:** read `HANDOFF.md` first. It describes what TourDee is, the database and permission model, coding conventions, known pitfalls and remaining work.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
