@@ -9,6 +9,13 @@
         "start"
       ],
       "port": 3000
+    },
+    {
+      "name": "web-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--port", "8090", "-c"],
+      "env": { "NODE_OPTIONS": "--max-old-space-size=8192" },
+      "port": 8090
     }
   ]
 }

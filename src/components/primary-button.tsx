@@ -5,7 +5,8 @@ import { Icon } from '@/components/icon';
 import { Font, type Palette } from '@/constants/theme';
 import { useColors } from '@/theme/theme-provider';
 
-type Variant = 'lime' | 'ink' | 'muted';
+/** primary = ปุ่มหลักของหน้า: ดำในโหมดสว่าง, เขียวมะนาวในโหมดมืด */
+type Variant = 'primary' | 'lime' | 'ink' | 'muted';
 
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
@@ -17,6 +18,7 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
 };
 
 const colorsFor = (C: Palette): Record<Variant, { bg: string; fg: string; arrowBg: string; arrowFg: string }> => ({
+  primary: { bg: C.accentBtnBg, fg: C.accentBtnFg, arrowBg: C.accentBtnFg, arrowFg: C.accentBtnBg },
   lime: { bg: C.lime, fg: C.onLime, arrowBg: C.onLime, arrowFg: C.lime },
   ink: { bg: C.elevated, fg: C.onElevated, arrowBg: C.lime, arrowFg: C.onLime },
   muted: { bg: C.surfaceMuted, fg: C.text, arrowBg: C.accentBtnBg, arrowFg: C.accentBtnFg },

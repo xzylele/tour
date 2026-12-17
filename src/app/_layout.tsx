@@ -72,6 +72,15 @@ function RootStack() {
         <Stack.Screen name="ticket/[id]" />
         <Stack.Screen name="cancel/[id]" />
         <Stack.Screen name="notifications" />
+        <Stack.Screen name="compare" />
+        <Stack.Screen name="chats" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="travellers/[id]" />
+        <Stack.Screen name="invite" />
+        <Stack.Screen name="membership" />
+        <Stack.Screen name="gifts/index" />
+        <Stack.Screen name="gifts/new" />
+        <Stack.Screen name="gifts/[id]" />
       </Stack>
     </ThemeProvider>
   );

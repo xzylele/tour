@@ -2,19 +2,28 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AddonsCard } from '@/components/addons-editor';
 import { AdminScreen, Banner, Card, ChipGroup, FormField, SmallButton } from '@/components/admin-ui';
 import { DateCalendar } from '@/components/date-calendar';
 import { PrimaryButton } from '@/components/primary-button';
 import { Scene } from '@/components/scene';
+import { TourMap } from '@/components/tour-map';
 import { Font } from '@/constants/theme';
+import { PLACES, type LatLng } from '@/data/tour-coords';
 import type { ItineraryDay, SceneColors, Tour } from '@/data/tours';
 import {
   addDeparture,
+  addTourGalleryImage,
   deleteDeparture,
   deleteTour,
   getTourById,
+  makeGalleryImageCover,
+  MAX_GALLERY,
+  moveTourGalleryImage,
+  removeTourGalleryImage,
+  setTourLocation,
   removeTourImage,
   saveTour,
   setDeal,
@@ -23,10 +32,12 @@ import {
   type AdminDeparture,
   type AdminTour,
 } from '@/lib/admin-api';
+import { getDepartureInfo, setDepartureInfo } from '@/lib/ticket-info';
 import { useBackOffice } from '@/hooks/use-back-office';
 import { useNow } from '@/hooks/use-now';
 import { formatCountdown } from '@/lib/deals';
 import { formatBaht, formatThaiDate, todayIso } from '@/lib/format';
+import { REGIONS } from '@/lib/map-cluster';
 import { useTours } from '@/store/tours';
 import { makeStyles } from '@/theme/theme-provider';
 
@@ -84,6 +95,12 @@ const EMPTY: Form = {
   published: false,
 };
 
+/** undefined = ยังไม่ได้รัน migration พิกัด, null = ไม่มีตำแหน่ง */
+function toCoords(t: AdminTour): LatLng | null | undefined {
+  if (t.lat === undefined) return undefined;
+  return t.lat !== null && t.lng != null ? { lat: t.lat, lng: t.lng } : null;
+}
+
 function toForm(t: AdminTour): Form {
   return {
     id: t.id,
@@ -119,6 +136,9 @@ export default function AdminTourEditor() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [departures, setDepartures] = useState<AdminDeparture[]>([]);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  // undefined = ฐานข้อมูลยังไม่มีคอลัมน์ gallery (ยังไม่ได้รัน migration 20261213030000)
+  const [gallery, setGallery] = useState<string[] | undefined>(undefined);
+  const [coords, setCoords] = useState<LatLng | null | undefined>(undefined);
   const [loadedId, setLoadedId] = useState<string | null>(isNew ? 'new' : null);
   const [notFound, setNotFound] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -132,6 +152,8 @@ export default function AdminTourEditor() {
     setForm(toForm(res.data));
     setDepartures(res.data.tour_departures);
     setImageUrl(res.data.image_url ?? null);
+    setGallery(res.data.gallery);
+    setCoords(toCoords(res.data));
     setLoadedId(tourId);
   };
 
@@ -146,6 +168,8 @@ export default function AdminTourEditor() {
         setForm(toForm(res.data));
         setDepartures(res.data.tour_departures);
         setImageUrl(res.data.image_url ?? null);
+        setGallery(res.data.gallery);
+        setCoords(toCoords(res.data));
         setLoadedId(id);
       }
     });
@@ -385,6 +409,43 @@ export default function AdminTourEditor() {
         )}
       </Card>
 
+      {!isNew && loadedId === id && (
+        <Card title={`รูปเพิ่มเติม${gallery ? ` (${gallery.length}/${MAX_GALLERY})` : ''}`}>
+          {gallery === undefined ? (
+            <Text style={styles.muted}>ต้องรัน migration 20261213030000 ก่อน จึงจะเพิ่มรูปได้หลายรูป</Text>
+          ) : (
+            <GalleryEditor
+              tourId={id}
+              gallery={gallery}
+              cover={imageUrl}
+              onChanged={(next, cover) => {
+                setGallery(next);
+                if (cover !== undefined) setImageUrl(cover);
+                refreshCustomerTours();
+              }}
+            />
+          )}
+        </Card>
+      )}
+
+      {!isNew && loadedId === id && (
+        <Card title="ตำแหน่งบนแผนที่">
+          {coords === undefined ? (
+            <Text style={styles.muted}>ต้องรัน migration 20261215000000 ก่อน จึงจะตั้งตำแหน่งทัวร์ได้</Text>
+          ) : (
+            <LocationEditor
+              key={coords ? `${coords.lat},${coords.lng}` : 'none'}
+              tourId={id}
+              value={coords}
+              onChanged={(next) => {
+                setCoords(next);
+                refreshCustomerTours();
+              }}
+            />
+          )}
+        </Card>
+      )}
+
       <Card title="ภาพวิวสำเร็จรูป (ใช้เมื่อไม่มีรูป)">
         <Scene scene={form.scene} style={styles.scene} />
         <ChipGroup
@@ -405,6 +466,8 @@ export default function AdminTourEditor() {
           }}
         />
       )}
+
+      {!isNew && loadedId === id && <AddonsCard tourId={id} />}
 
       {!isNew && (
         <Card title="ลบทัวร์">
@@ -477,6 +540,195 @@ function TourImageEditor(props: { tourId: string; url: string | null; onChanged:
   );
 }
 
+/** รูปเพิ่มเติมของทัวร์ (ลูกค้าปัดดูต่อจากรูปหลัก) เพิ่มทีละหลายรูป เลื่อนลำดับ ตั้งเป็นรูปหลัก หรือลบ */
+function LocationEditor(props: { tourId: string; value: LatLng | null; onChanged: (c: LatLng | null) => void }) {
+  const styles = useStyles();
+  const [draft, setDraft] = useState<LatLng | null>(props.value);
+  const [view, setView] = useState({ n: 0, at: props.value });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changed = draft?.lat !== props.value?.lat || draft?.lng !== props.value?.lng;
+
+  const save = async (next: LatLng | null) => {
+    setBusy(true);
+    setError(null);
+    const res = await setTourLocation(props.tourId, next);
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    props.onChanged(next);
+  };
+
+  return (
+    <View style={styles.locBox}>
+      <Text style={styles.muted}>
+        เลือกจุดหมายด้านล่าง หรือแตะบนแผนที่เพื่อปักหมุดเอง ลูกค้าจะเห็นทัวร์นี้ในหน้าค้นหาแบบแผนที่
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.placeRow}>
+        {PLACES.map((p) => (
+          <SmallButton
+            key={p.name}
+            title={p.name}
+            onPress={() => {
+              const at = { lat: p.lat, lng: p.lng };
+              setDraft(at);
+              setView((v) => ({ n: v.n + 1, at }));
+            }}
+          />
+        ))}
+      </ScrollView>
+      <View style={styles.mapFrame}>
+        <TourMap
+          height={260}
+          pins={draft ? [{ id: 'here', lat: draft.lat, lng: draft.lng, label: '📍 ทัวร์นี้' }] : []}
+          selectedId="here"
+          onMapPress={setDraft}
+          region={view.at ? { ...view.at, latDelta: 3, lngDelta: 3 } : REGIONS.thailand}
+          regionKey={view.n}
+        />
+      </View>
+      <Text style={styles.muted}>
+        {draft ? `ละติจูด ${draft.lat.toFixed(4)}, ลองจิจูด ${draft.lng.toFixed(4)}` : 'ยังไม่ได้ตั้งตำแหน่ง ทัวร์นี้จะไม่แสดงบนแผนที่'}
+      </Text>
+      {error && <Banner kind="error">{error}</Banner>}
+      <View style={styles.locActions}>
+        <SmallButton
+          title={busy ? 'กำลังบันทึก…' : 'บันทึกตำแหน่ง'}
+          variant="lime"
+          disabled={busy || !draft || !changed}
+          onPress={() => save(draft)}
+        />
+        {props.value ? (
+          <SmallButton
+            title="เอาออกจากแผนที่"
+            variant="danger"
+            confirm="ยืนยันเอาออก"
+            disabled={busy}
+            onPress={() => save(null)}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function GalleryEditor(props: {
+  tourId: string;
+  gallery: string[];
+  cover: string | null;
+  onChanged: (gallery: string[], cover?: string | null) => void;
+}) {
+  const styles = useStyles();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const left = MAX_GALLERY - props.gallery.length;
+
+  const add = async () => {
+    setError(null);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: left,
+      quality: 0.8,
+      base64: true,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    let current = props.gallery;
+    const assets = result.assets.slice(0, left);
+    for (const [i, asset] of assets.entries()) {
+      setBusy(`กำลังอัปโหลด ${i + 1}/${assets.length}…`);
+      const res = await addTourGalleryImage(props.tourId, asset, current);
+      if (res.data === null) {
+        setError(res.error);
+        break;
+      }
+      current = res.data;
+      props.onChanged(current);
+    }
+    setBusy(null);
+  };
+
+  const run = async (label: string, fn: () => Promise<{ error: string | null }>) => {
+    setError(null);
+    setBusy(label);
+    const res = await fn();
+    setBusy(null);
+    if (res.error) setError(res.error);
+  };
+
+  return (
+    <View style={styles.imageBox}>
+      {error && <Banner kind="error">{error}</Banner>}
+      <Text style={styles.muted}>
+        ลูกค้าปัดดูต่อจากรูปหลักในหน้าทัวร์ · เลือกได้หลายรูปพร้อมกัน · ไม่เกิน 5 MB ต่อรูป
+      </Text>
+      {props.gallery.map((url, i) => (
+        <View key={url} style={styles.galleryRow}>
+          <Image source={{ uri: url }} style={styles.thumb} contentFit="cover" transition={150} />
+          <View style={styles.galleryActions}>
+            <Text style={styles.muted}>รูปที่ {i + 2}</Text>
+            <View style={styles.rowGap}>
+              <SmallButton
+                title="↑"
+                disabled={!!busy || i === 0}
+                onPress={() =>
+                  run('กำลังบันทึก…', async () => {
+                    const res = await moveTourGalleryImage(props.tourId, url, -1, props.gallery);
+                    if (res.data) props.onChanged(res.data);
+                    return res;
+                  })
+                }
+              />
+              <SmallButton
+                title="↓"
+                disabled={!!busy || i === props.gallery.length - 1}
+                onPress={() =>
+                  run('กำลังบันทึก…', async () => {
+                    const res = await moveTourGalleryImage(props.tourId, url, 1, props.gallery);
+                    if (res.data) props.onChanged(res.data);
+                    return res;
+                  })
+                }
+              />
+              <SmallButton
+                title="ตั้งเป็นรูปหลัก"
+                disabled={!!busy}
+                onPress={() =>
+                  run('กำลังบันทึก…', async () => {
+                    const res = await makeGalleryImageCover(props.tourId, url, props.gallery, props.cover);
+                    if (res.data) props.onChanged(res.data.gallery, res.data.cover);
+                    return res;
+                  })
+                }
+              />
+              <SmallButton
+                title="ลบ"
+                variant="danger"
+                confirm="ยืนยันลบ"
+                disabled={!!busy}
+                onPress={() =>
+                  run('กำลังลบ…', async () => {
+                    const res = await removeTourGalleryImage(props.tourId, url, props.gallery);
+                    if (res.data) props.onChanged(res.data);
+                    return res;
+                  })
+                }
+              />
+            </View>
+          </View>
+        </View>
+      ))}
+      <View style={styles.rowGap}>
+        <SmallButton
+          title={busy ?? (left > 0 ? `+ เพิ่มรูป (อีก ${left} รูป)` : 'ครบ 8 รูปแล้ว')}
+          variant="lime"
+          disabled={!!busy || left <= 0}
+          onPress={add}
+        />
+      </View>
+    </View>
+  );
+}
+
 const DEAL_PCTS = ['0', '10', '15', '20', '30', '40', '50'] as const;
 const DEAL_ENDS = ['close', '24h', '3d', '7d'] as const;
 const DEAL_END_LABEL: Record<(typeof DEAL_ENDS)[number], string> = {
@@ -539,6 +791,81 @@ function DealEditor(props: { tourId: string; departure: AdminDeparture; price: n
   );
 }
 
+// เวลานัดพบ จุดนัดพบ และไกด์ของรอบ: แสดงในตั๋วของลูกค้า (ไกด์เห็นเฉพาะลูกค้าที่ชำระแล้ว)
+function MeetEditor(props: { tourId: string; departure: string; onDone: () => void }) {
+  const styles = useStyles();
+  const [loaded, setLoaded] = useState(false);
+  const [time, setTime] = useState('');
+  const [point, setPoint] = useState('');
+  const [guide, setGuide] = useState('');
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDepartureInfo(props.tourId, props.departure).then((i) => {
+      if (cancelled) return;
+      setTime(i.meetTime ?? '');
+      setPoint(i.meetPoint ?? '');
+      setGuide(i.guideName ?? '');
+      setPhone(i.guidePhone ?? '');
+      setLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.tourId, props.departure]);
+
+  const save = async () => {
+    setError(null);
+    setSaved(false);
+    if (time.trim() && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time.trim())) return setError('เวลานัดพบต้องเป็นรูปแบบ 07:30');
+    if (phone.trim() && !guide.trim()) return setError('ใส่ชื่อไกด์ด้วย');
+    setBusy(true);
+    const res = await setDepartureInfo(props.tourId, props.departure, {
+      meetTime: time.trim() || null,
+      meetPoint: point.trim() || null,
+      guideName: guide.trim() || null,
+      guidePhone: phone.replace(/\s/g, '') || null,
+    });
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    setSaved(true);
+  };
+
+  if (!loaded) return <Text style={styles.muted}>กำลังโหลด…</Text>;
+  return (
+    <View style={styles.dealBox}>
+      {error && <Banner kind="error">{error}</Banner>}
+      {saved && <Banner kind="ok">บันทึกแล้ว ลูกค้าเห็นในตั๋วทันที</Banner>}
+      <FormField label="เวลานัดพบ" value={time} onChangeText={setTime} placeholder="07:30" maxLength={5} />
+      <FormField
+        label="จุดนัดพบ"
+        value={point}
+        onChangeText={setPoint}
+        placeholder="เช่น ประตูท่าแพ หน้าร้านกาแฟ"
+        maxLength={200}
+      />
+      <FormField label="ชื่อไกด์" value={guide} onChangeText={setGuide} placeholder="ไม่บังคับ" maxLength={80} />
+      <FormField
+        label="เบอร์ไกด์"
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+        placeholder="ไม่บังคับ"
+        hint="ลูกค้าเห็นชื่อและเบอร์ไกด์เฉพาะหลังชำระเงินแล้ว"
+        maxLength={20}
+      />
+      <View style={styles.rowStart}>
+        <SmallButton title={busy ? 'กำลังบันทึก…' : 'บันทึก'} variant="lime" disabled={busy} onPress={save} />
+        <SmallButton title="ปิด" disabled={busy} onPress={props.onDone} />
+      </View>
+    </View>
+  );
+}
+
 function DeparturesCard(props: {
   tourId: string;
   price: number;
@@ -546,6 +873,7 @@ function DeparturesCard(props: {
   onChanged: () => Promise<void>;
 }) {
   const [dealFor, setDealFor] = useState<string | null>(null);
+  const [meetFor, setMeetFor] = useState<string | null>(null);
   const now = useNow(30_000);
   const styles = useStyles();
   const [dates, setDates] = useState<string[]>([]);
@@ -647,6 +975,16 @@ function DeparturesCard(props: {
                 }}
               />
             )}
+            {!past && (
+              <SmallButton
+                title="นัดพบ/ไกด์"
+                disabled={busy}
+                onPress={() => setMeetFor(meetFor === d.departure ? null : d.departure)}
+              />
+            )}
+            {meetFor === d.departure && (
+              <MeetEditor tourId={props.tourId} departure={d.departure} onDone={() => setMeetFor(null)} />
+            )}
             {d.seats_booked === 0 && (
               <SmallButton
                 title="ลบ"
@@ -696,6 +1034,13 @@ const useStyles = makeStyles((C) =>
     rowGap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     imageBox: { gap: 10 },
     photo: { width: '100%', maxWidth: 320, aspectRatio: 4 / 5, borderRadius: 18 },
+    galleryRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+    locBox: { gap: 10 },
+    locActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    placeRow: { gap: 6, paddingRight: 8 },
+    mapFrame: { borderRadius: 16, overflow: 'hidden' },
+    thumb: { width: 84, aspectRatio: 4 / 5, borderRadius: 12 },
+    galleryActions: { flex: 1, gap: 6 },
     scene: { height: 120, borderRadius: 18 },
     dayRow: {
       flexDirection: 'row',

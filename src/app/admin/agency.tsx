@@ -1,7 +1,9 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { AdminScreen, Banner, Card, ChipGroup, FormField, SmallButton } from '@/components/admin-ui';
+import { AgencyAvatar } from '@/components/agency-avatar';
 import { PrimaryButton } from '@/components/primary-button';
 import { ADMIN } from '@/constants/routes';
 import { Font } from '@/constants/theme';
@@ -11,9 +13,12 @@ import {
   getAgencySettings,
   listAgencyInvites,
   listAgencyMembers,
+  removeAgencyLogo,
   removeAgencyMember,
   revokeAgencyInvite,
   saveAgencySettings,
+  transferAgencyOwnership,
+  uploadAgencyLogo,
   type AgencyInvite,
   type AgencyMember,
   type AgencySettings,
@@ -106,6 +111,17 @@ export default function AgencySettingsScreen() {
 
       {form && (
         <>
+          <LogoCard
+            agencyId={agencyId}
+            name={form.name}
+            logoUrl={form.logo_url}
+            owner={owner}
+            onChange={(url) => {
+              set('logo_url', url);
+              refreshTours(); // โลโก้บนหน้าแรกและหน้าเอเจนซี
+            }}
+          />
+
           <Card title="ข้อมูลที่ลูกค้าเห็น">
             <FormField
               label="ชื่อเอเจนซี"
@@ -179,14 +195,93 @@ export default function AgencySettingsScreen() {
             )}
           </Card>
 
-          <StaffCard agencyId={agencyId} owner={owner} approved={scope.agency.status === 'approved'} />
+          <StaffCard
+            agencyId={agencyId}
+            owner={owner}
+            approved={scope.agency.status === 'approved'}
+            onOwnerChanged={() => {
+              setBanner({ kind: 'ok', text: 'โอนสิทธิ์เจ้าของแล้ว ตอนนี้คุณเป็นพนักงานของเอเจนซีนี้' });
+              refreshRoles();
+            }}
+          />
         </>
       )}
     </AdminScreen>
   );
 }
 
-function StaffCard(props: { agencyId: string; owner: boolean; approved: boolean }) {
+/** โลโก้เอเจนซี: เจ้าของเลือกรูปจากเครื่อง (ครอปเป็นสี่เหลี่ยมจัตุรัส) แสดงเป็นวงกลมบนหน้าแรกและหน้าเอเจนซี */
+function LogoCard(props: {
+  agencyId: string;
+  name: string;
+  logoUrl: string | null;
+  owner: boolean;
+  onChange: (url: string | null) => void;
+}) {
+  const styles = useStyles();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = async () => {
+    setError(null);
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setError('ต้องอนุญาตให้เข้าถึงคลังรูปก่อน');
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+      base64: true,
+    });
+    if (res.canceled || !res.assets[0]) return;
+    setBusy(true);
+    const up = await uploadAgencyLogo(props.agencyId, res.assets[0], props.logoUrl);
+    setBusy(false);
+    if (up.data === null) return setError(up.error);
+    props.onChange(up.data);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await removeAgencyLogo(props.agencyId, props.logoUrl);
+    setBusy(false);
+    if (res.data === null) return setError(res.error);
+    props.onChange(null);
+  };
+
+  return (
+    <Card title="โลโก้เอเจนซี">
+      <View style={styles.logoRow}>
+        <AgencyAvatar id={props.agencyId} name={props.name || '?'} size={72} logoUrl={props.logoUrl} />
+        <View style={styles.flex}>
+          <Text style={styles.muted}>
+            {props.logoUrl
+              ? 'ลูกค้าเห็นโลโก้นี้บนหน้าแรกและหน้าเอเจนซี'
+              : 'ยังไม่มีโลโก้ ตอนนี้แสดงเป็นตัวอักษรย่อของชื่อเอเจนซี'}
+          </Text>
+          {props.owner && <Text style={styles.muted}>รูปสี่เหลี่ยมจัตุรัส JPG/PNG ไม่เกิน 2 MB</Text>}
+        </View>
+      </View>
+      {error && <Banner kind="error">{error}</Banner>}
+      {props.owner && (
+        <View style={styles.actions}>
+          {props.logoUrl && (
+            <SmallButton title="ลบโลโก้" variant="danger" confirm="แตะอีกครั้งเพื่อลบ" disabled={busy} onPress={remove} />
+          )}
+          <SmallButton
+            title={busy ? 'กำลังอัปโหลด…' : props.logoUrl ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}
+            variant="lime"
+            disabled={busy}
+            onPress={pick}
+          />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function StaffCard(props: { agencyId: string; owner: boolean; approved: boolean; onOwnerChanged: () => void }) {
   const styles = useStyles();
   const [members, setMembers] = useState<AgencyMember[] | null>(null);
   const [invites, setInvites] = useState<AgencyInvite[]>([]);
@@ -253,16 +348,37 @@ function StaffCard(props: { agencyId: string; owner: boolean; approved: boolean 
             </Text>
           </View>
           {owner && m.role === 'staff' && (
-            <SmallButton
-              title="นำออก"
-              variant="danger"
-              confirm="แตะอีกครั้งเพื่อนำออก"
-              disabled={busy}
-              onPress={() => act(() => removeAgencyMember(m.user_id))}
-            />
+            <View style={styles.memberActions}>
+              <SmallButton
+                title="ให้เป็นเจ้าของ"
+                confirm="ยืนยันโอนสิทธิ์"
+                disabled={busy}
+                onPress={async () => {
+                  setBusy(true);
+                  setError(null);
+                  const res = await transferAgencyOwnership(m.user_id);
+                  setBusy(false);
+                  if (res.data === null) return setError(res.error);
+                  setVersion((v) => v + 1);
+                  props.onOwnerChanged();
+                }}
+              />
+              <SmallButton
+                title="นำออก"
+                variant="danger"
+                confirm="แตะอีกครั้งเพื่อนำออก"
+                disabled={busy}
+                onPress={() => act(() => removeAgencyMember(m.user_id))}
+              />
+            </View>
           )}
         </View>
       ))}
+      {owner && members?.some((m) => m.role === 'staff') && (
+        <Text style={styles.muted}>
+          โอนสิทธิ์เจ้าของ: พนักงานคนนั้นจะแก้ข้อมูลเอเจนซีและจัดการทีมได้ ส่วนคุณจะกลายเป็นพนักงาน (ย้อนกลับได้ถ้าเจ้าของคนใหม่โอนคืน)
+        </Text>
+      )}
 
       {owner && invites.length > 0 && (
         <>
@@ -302,6 +418,9 @@ const useStyles = makeStyles((C) =>
     strong: { fontFamily: Font.semi, fontSize: 14, lineHeight: 22, color: C.text },
     line: { fontFamily: Font.regular, fontSize: 14, lineHeight: 22, color: C.body },
     code: { fontFamily: Font.display, fontSize: 20, letterSpacing: 2, color: C.text },
+    logoRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+    memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', maxWidth: 210 },
     member: {
       flexDirection: 'row',
       alignItems: 'center',

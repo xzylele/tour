@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { TOUR_COORDS } from '@/data/tour-coords';
 import { resolveTourImage } from '@/data/tour-images';
 import { TOURS, type ItineraryDay, type SceneColors, type Tour } from '@/data/tours';
 import { todayIso } from '@/lib/format';
@@ -25,7 +26,10 @@ type TourRow = {
   category: Tour['category'];
   scene: SceneColors;
   image_url?: string | null;
-  agencies?: { id: string; name: string } | null;
+  gallery?: string[] | null;
+  lat?: number | null;
+  lng?: number | null;
+  agencies?: { id: string; name: string; logo_url?: string | null } | null;
   airport: Tour['airport'];
   days: number;
   nights: number;
@@ -43,6 +47,8 @@ type TourRow = {
     seats_booked: number;
     deal_pct?: number;
     deal_until?: string | null;
+    /** ที่นั่งที่กันไว้ให้คนในคิวรอ (20261215010000) */
+    seats_held?: number;
   }[];
 };
 
@@ -51,9 +57,13 @@ const TOUR_FIELDS =
   'description, highlights, itinerary, max_per_booking';
 const DEPARTURES = 'tour_departures (departure, seats_total, seats_booked)';
 const DEPARTURES_WITH_DEALS = 'tour_departures (departure, seats_total, seats_booked, deal_pct, deal_until)';
+const DEPARTURES_WITH_HOLDS = 'tour_departures (departure, seats_total, seats_booked, seats_held, deal_pct, deal_until)';
 
 // ลองดึงแบบครบก่อน ถ้าฐานข้อมูลยังไม่ได้รัน migration ใหม่ ให้ถอยไปใช้คอลัมน์ที่น้อยกว่า
 const COLUMN_SETS = [
+  `agencies (id, name, logo_url), image_url, gallery, lat, lng, ${TOUR_FIELDS}, ${DEPARTURES_WITH_HOLDS}`, // 20261215010000 (คิวรอ)
+  `agencies (id, name, logo_url), image_url, gallery, lat, lng, ${TOUR_FIELDS}, ${DEPARTURES_WITH_DEALS}`, // 20261215000000 (พิกัด)
+  `agencies (id, name, logo_url), image_url, gallery, ${TOUR_FIELDS}, ${DEPARTURES_WITH_DEALS}`, // 20261213030000 (โลโก้ แกลเลอรี)
   `agencies (id, name), image_url, ${TOUR_FIELDS}, ${DEPARTURES_WITH_DEALS}`, // 20261213000000 (ดีล)
   `agencies (id, name), image_url, ${TOUR_FIELDS}, ${DEPARTURES}`, // 20261212040000 (เอเจนซี)
   `image_url, ${TOUR_FIELDS}, ${DEPARTURES}`,
@@ -73,7 +83,15 @@ function fromRow(r: TourRow, today: string): Tour {
     scene: r.scene,
     image: resolveTourImage(r.id, r.image_url),
     imageUrl: r.image_url ?? undefined,
-    agency: r.agencies ?? undefined,
+    gallery: r.gallery ?? undefined,
+    // ยังไม่ได้รัน migration พิกัด (ไม่มีคอลัมน์) ใช้พิกัดตัวอย่างในแอปไปก่อน
+    coords:
+      r.lat === undefined
+        ? TOUR_COORDS[r.id]
+        : r.lat !== null && r.lng != null
+          ? { lat: r.lat, lng: r.lng }
+          : undefined,
+    agency: r.agencies ? { id: r.agencies.id, name: r.agencies.name, logo: r.agencies.logo_url ?? null } : undefined,
     airport: r.airport,
     days: r.days,
     nights: r.nights,
@@ -86,7 +104,10 @@ function fromRow(r: TourRow, today: string): Tour {
     itinerary: r.itinerary,
     maxPerBooking: r.max_per_booking,
     departures: deps.map((d) => d.departure),
-    seatsLeft: Object.fromEntries(deps.map((d) => [d.departure, Math.max(d.seats_total - d.seats_booked, 0)])),
+    // ที่นั่งที่กันไว้ให้คิวรอ ไม่นับเป็นที่ว่าง (คนที่ได้ที่กันไว้ หน้าจองบวกคืนให้เอง)
+    seatsLeft: Object.fromEntries(
+      deps.map((d) => [d.departure, Math.max(d.seats_total - d.seats_booked - (d.seats_held ?? 0), 0)]),
+    ),
     deals: Object.fromEntries(
       deps.filter((d) => (d.deal_pct ?? 0) > 0).map((d) => [d.departure, { pct: d.deal_pct!, until: d.deal_until ?? null }]),
     ),

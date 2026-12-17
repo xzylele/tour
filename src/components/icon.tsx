@@ -22,7 +22,18 @@ export type IconName =
   | 'moon'
   | 'phone'
   | 'lock'
-  | 'check';
+  | 'check'
+  | 'chat'
+  | 'send'
+  | 'wave'
+  | 'mountain'
+  | 'city'
+  | 'calendar'
+  | 'chevron'
+  | 'gift'
+  | 'clock'
+  | 'filter'
+  | 'sort';
 
 type Props = {
   name: IconName;
@@ -77,6 +88,10 @@ export function Icon({ name, size = 22, color, filled = false, strokeWidth = 1.9
       {name === 'star' && (
         <Path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z" fill={color} />
       )}
+      {name === 'chat' && (
+        <Path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill={fill} {...stroke} />
+      )}
+      {name === 'send' && <Path d="M21 3 10 14M21 3l-6.5 18-4.5-7-7-4.5Z" {...stroke} />}
       {name === 'plus' && <Path d="M12 5v14M5 12h14" {...stroke} />}
       {name === 'minus' && <Path d="M5 12h14" {...stroke} />}
       {name === 'plane' && (
@@ -119,6 +134,35 @@ export function Icon({ name, size = 22, color, filled = false, strokeWidth = 1.9
         </>
       )}
       {name === 'check' && <Path d="M5 12.5l4.5 4.5L19 7.5" {...stroke} />}
+      {name === 'wave' && (
+        <>
+          <Path d="M2 16c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2M2 20c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2" {...stroke} />
+          <Circle cx={12} cy={7} r={3} {...stroke} />
+        </>
+      )}
+      {name === 'mountain' && <Path d="M2 20 9 8l4 6 3-4 6 10Z" {...stroke} />}
+      {name === 'city' && <Path d="M3 21V9l5-3v15M8 21V4l8 3v14M16 21v-9l5 2v7M2 21h20" {...stroke} />}
+      {name === 'calendar' && (
+        <>
+          <Rect x={3} y={5} width={18} height={16} rx={2} {...stroke} />
+          <Path d="M3 10h18M8 3v4M16 3v4" {...stroke} />
+        </>
+      )}
+      {name === 'chevron' && <Path d="M9 6l6 6-6 6" {...stroke} />}
+      {name === 'filter' && <Path d="M4 6h16M7 12h10M10 18h4" {...stroke} />}
+      {name === 'sort' && <Path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" {...stroke} />}
+      {name === 'gift' && (
+        <>
+          <Rect x={3} y={8} width={18} height={13} rx={2} {...stroke} />
+          <Path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1Zm0 0c2-4 6-4 6-1s-6 1-6 1Z" {...stroke} />
+        </>
+      )}
+      {name === 'clock' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...stroke} />
+          <Path d="M12 7v5l3 2" {...stroke} />
+        </>
+      )}
     </Svg>
   );
 }

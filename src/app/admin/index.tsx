@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AdminScreen, Banner, Card, SmallButton, StatusPill } from '@/components/admin-ui';
 import { Font } from '@/constants/theme';
 import { useBackOffice } from '@/hooks/use-back-office';
+import { useUnreadChats } from '@/hooks/use-unread-chats';
 import {
   listAgencies,
   listBookings,
@@ -21,6 +22,7 @@ export default function AdminHome() {
   const scope = useBackOffice();
   const platform = scope.mode === 'platform';
   const agencyId = scope.agencyId;
+  const unreadChats = useUnreadChats('agency');
   const [tours, setTours] = useState<AdminTour[] | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [agencies, setAgencies] = useState<AdminAgency[]>([]);
@@ -96,11 +98,37 @@ export default function AdminHome() {
         </Card>
       )}
 
+      {!platform && (
+        <Card
+          title="ข้อความลูกค้า"
+          right={
+            <SmallButton
+              title={unreadChats > 0 ? `ใหม่ ${unreadChats}` : 'เปิด'}
+              variant={unreadChats > 0 ? 'lime' : 'muted'}
+              onPress={() => router.push('/admin/inbox')}
+            />
+          }>
+          <Text style={unreadChats > 0 ? styles.warn : styles.muted}>
+            {unreadChats > 0
+              ? `มีลูกค้ารอคำตอบ ${unreadChats} ห้อง`
+              : 'ตอบคำถามลูกค้าที่ทักมาจากหน้าทัวร์และตั๋ว ทุกคนในทีมตอบได้'}
+          </Text>
+        </Card>
+      )}
+
       <Card
         title="รายงานยอดขาย"
         right={<SmallButton title="เปิด" variant="lime" onPress={() => router.push('/admin/sales')} />}>
         <Text style={styles.muted}>
           รายได้ คอมมิชชัน ทัวร์ขายดี อัตรายกเลิก และที่นั่งที่ขายได้{platform ? ' แยกดูรายเอเจนซีได้' : ''}
+        </Text>
+      </Card>
+
+      <Card
+        title="โค้ดส่วนลด"
+        right={<SmallButton title="เปิด" onPress={() => router.push('/admin/promos')} />}>
+        <Text style={styles.muted}>
+          {platform ? 'โค้ดส่วนลดของทุกเอเจนซี และยอดที่ใช้' : 'สร้างโค้ดแจกลูกค้า เช่น SUMMER10 และดูว่ามีคนใช้กี่ครั้ง'}
         </Text>
       </Card>
 

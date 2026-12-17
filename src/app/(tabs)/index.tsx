@@ -4,18 +4,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarSpace } from '@/components/app-tabs';
 import { AgencyAvatar } from '@/components/agency-avatar';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { TourHeroCard } from '@/components/tour-hero-card';
 import { Font, MaxContentWidth } from '@/constants/theme';
 import { makeStyles, useColors } from '@/theme/theme-provider';
-import { CATEGORIES, type Tour } from '@/data/tours';
-import { todayIso } from '@/lib/format';
+import { type Category, type Tour } from '@/data/tours';
+import { formatShortThaiDate, todayIso } from '@/lib/format';
 import { agencyStats } from '@/lib/agencies';
 import { bestDeal } from '@/lib/deals';
 import { DEFAULT_FILTERS, searchTours, type SortKey } from '@/lib/tour-search';
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { useAuth } from '@/store/auth';
+import { useBookings } from '@/store/bookings';
 import { useTours } from '@/store/tours';
+
+/** หมวดหลัก 4 ปุ่มบนหน้าแรก */
+const CATEGORY_TILES: { id: Exclude<Category, 'ทั้งหมด'>; icon: IconName }[] = [
+  { id: 'ทะเล', icon: 'wave' },
+  { id: 'ภูเขา', icon: 'mountain' },
+  { id: 'เมือง', icon: 'city' },
+  { id: 'ต่างประเทศ', icon: 'plane' },
+];
+
+/** จำนวนวันจากวันนี้ถึงวันเดินทาง (วันที่แบบ YYYY-MM-DD) */
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+}
 
 /** เปิดหน้าค้นหา พร้อมค่าที่ต้องการ */
 const openExplore = (params: Record<string, string> = {}) => router.navigate({ pathname: '/explore', params });
@@ -26,7 +40,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const bottomSpace = useTabBarSpace();
   const { width: screenW } = useWindowDimensions();
-  const { tours } = useTours();
+  const { tours, getTour } = useTours();
+  const { bookings } = useBookings();
   const { configured, user } = useAuth();
   const unread = useUnreadNotifications();
   const today = todayIso();
@@ -46,6 +61,13 @@ export default function HomeScreen() {
   const bestRated = tours.some((t) => t.reviews > 0) ? top('rating').filter((t) => t.reviews > 0) : [];
 
   const partners = agencyStats(tours);
+
+  // ทริปถัดไปของผู้ใช้ (ชำระแล้วหรือรอชำระ) แสดงเป็นการ์ดลัดไปตั๋ว
+  const next = bookings
+    .filter((b) => b.status !== 'ยกเลิก' && b.departure >= today)
+    .sort((a, b) => a.departure.localeCompare(b.departure))[0];
+  const nextTour = next ? getTour(next.tourId) : undefined;
+  const nextDays = next ? daysBetween(today, next.departure) : 0;
 
   const cardW = Math.min(300, Math.round(Math.min(screenW, MaxContentWidth) * 0.74));
   const cardH = Math.round(cardW * 1.12);
@@ -86,11 +108,11 @@ export default function HomeScreen() {
         keyboardDismissMode="on-drag">
         <View style={styles.inner}>
           <View style={styles.topRow}>
-            <View style={styles.brand}>
-              <View style={styles.brandDot}>
-                <Icon name="compass" size={16} color={C.lime} strokeWidth={2.2} />
-              </View>
-              <Text style={styles.brandText}>TourDee</Text>
+            <View style={styles.flex}>
+              <Text style={styles.greet}>{user ? 'สวัสดี ยินดีต้อนรับกลับมา' : 'สวัสดีจาก TourDee'}</Text>
+              <Text style={styles.h1} accessibilityRole="header">
+                อยากไปเที่ยวไหน?
+              </Text>
             </View>
             <View style={styles.topActions}>
               {configured && user && (
@@ -107,20 +129,8 @@ export default function HomeScreen() {
                   )}
                 </Pressable>
               )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="บัญชีของฉัน"
-                onPress={() => router.navigate('/profile')}
-                style={styles.circleBtn}>
-                <Icon name="user" size={20} color={C.text} />
-              </Pressable>
             </View>
           </View>
-
-          <Text style={styles.h1} accessibilityRole="header">
-            ออกเดินทาง{'\n'}
-            <Text style={styles.highlight}> ครั้งต่อไป </Text> ที่ไหนดี?
-          </Text>
 
           {/* แตะแล้วไปหน้าค้นหา (ค้นหา + ตัวกรองครบที่นั่น) */}
           <Pressable
@@ -132,29 +142,57 @@ export default function HomeScreen() {
             <Text style={styles.searchPlaceholder} numberOfLines={1}>
               ค้นหาที่เที่ยว ทัวร์ หรือประเทศ
             </Text>
-            <View style={styles.clearBtn}>
-              <Icon name="arrowRight" size={16} color={C.accentBtnFg} strokeWidth={2.4} />
+            <View style={styles.searchBtn}>
+              <Text style={styles.searchBtnText}>ค้นหา</Text>
             </View>
           </Pressable>
-        </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}>
-          {CATEGORIES.map((c) => (
-            <Pressable
-              key={c}
-              accessibilityRole="button"
-              accessibilityLabel={`ดูทัวร์หมวด${c}`}
-              onPress={() => openExplore(c === 'ทั้งหมด' ? {} : { category: c })}
-              style={[styles.chip, c === 'ทั้งหมด' && styles.chipActive]}>
-              <Text style={[styles.chipText, c === 'ทั้งหมด' && styles.chipTextActive]}>
-                {c === 'ทั้งหมด' ? `ทั้งหมด ${tours.length} ทัวร์` : c}
+          <View style={styles.tiles}>
+            {CATEGORY_TILES.map((c) => (
+              <Pressable
+                key={c.id}
+                accessibilityRole="button"
+                accessibilityLabel={`ดูทัวร์หมวด${c.id}`}
+                onPress={() => openExplore({ category: c.id })}
+                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+                <Icon name={c.icon} size={24} color={C.text} strokeWidth={2} />
+                <Text style={styles.tileText} numberOfLines={1}>
+                  {c.id}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {next && nextTour && (
+            <View style={styles.nextCard}>
+              <View style={styles.nextHead}>
+                <View style={styles.nextTag}>
+                  <Text style={styles.nextTagText}>
+                    ทริปถัดไป · {nextDays === 0 ? 'วันนี้' : nextDays === 1 ? 'พรุ่งนี้' : `อีก ${nextDays} วัน`}
+                  </Text>
+                </View>
+                <Text style={styles.nextCode}>{next.code}</Text>
+              </View>
+              <Text style={styles.nextTitle} numberOfLines={2}>
+                {nextTour.title}
               </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+              <Text style={styles.nextMeta}>
+                {formatShortThaiDate(next.departure)} · {next.adults + next.children} ท่าน
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  next.status === 'รอชำระเงิน'
+                    ? router.push({ pathname: '/pay/[id]', params: { id: next.id } })
+                    : router.push({ pathname: '/ticket/[id]', params: { id: next.id } })
+                }
+                style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}>
+                <Text style={styles.nextBtnText}>{next.status === 'รอชำระเงิน' ? 'ชำระเงินต่อ' : 'เปิดตั๋ว'}</Text>
+                <Icon name="arrowRight" size={18} color={C.onLime} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+          )}
+        </View>
 
         {section('🔥 ดีลไฟไหม้ ลดราคาจำกัดเวลา', deals, 'deal', cardW, cardH)}
         {section('ทัวร์แนะนำ', recommended, 'recommended', cardW, cardH)}
@@ -173,7 +211,7 @@ export default function HomeScreen() {
                   accessibilityLabel={`เอเจนซี ${a.name} ${a.tourCount} ทัวร์`}
                   onPress={() => router.push({ pathname: '/agency/[id]', params: { id: a.id } })}
                   style={({ pressed }) => [styles.partner, pressed && styles.pressed]}>
-                  <AgencyAvatar id={a.id} name={a.name} size={52} />
+                  <AgencyAvatar id={a.id} name={a.name} size={52} logoUrl={a.logo} />
                   <Text style={styles.partnerName} numberOfLines={2}>
                     {a.name}
                   </Text>
@@ -213,33 +251,16 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brand: {
-    height: 44,
-    paddingLeft: 6,
-    paddingRight: 16,
-    borderRadius: 22,
-    backgroundColor: C.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  brandDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: C.elevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandText: {
-    fontFamily: Font.displaySemi,
-    fontSize: 15,
-    color: C.text,
+  flex: { flex: 1, minWidth: 0 },
+  greet: {
+    fontFamily: Font.regular,
+    fontSize: 14,
+    color: C.muted,
   },
   circleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -253,33 +274,71 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     height: 18,
     paddingHorizontal: 4,
     borderRadius: 9,
-    backgroundColor: C.lime,
+    backgroundColor: C.danger,
     borderWidth: 2,
     borderColor: C.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: Font.semi, fontSize: 10, lineHeight: 12, color: C.onLime },
+  badgeText: { fontFamily: Font.semi, fontSize: 10, lineHeight: 12, color: C.bg },
   h1: {
     fontFamily: Font.display,
-    fontSize: 34,
-    lineHeight: 50,
+    fontSize: 26,
+    lineHeight: 38,
     color: C.text,
-  },
-  highlight: {
-    backgroundColor: C.lime,
-    color: C.onLime,
   },
   search: {
     height: 56,
-    borderRadius: 28,
+    borderRadius: 16,
     backgroundColor: C.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingLeft: 18,
-    paddingRight: 6,
+    paddingLeft: 16,
+    paddingRight: 8,
   },
+  searchBtn: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: C.accentBtnBg,
+    justifyContent: 'center',
+  },
+  searchBtnText: { fontFamily: Font.semi, fontSize: 14, color: C.accentBtnFg },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: {
+    flex: 1,
+    height: 80,
+    borderRadius: 16,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  tileText: { fontFamily: Font.medium, fontSize: 14, color: C.text },
+  nextCard: {
+    borderRadius: 20,
+    padding: 18,
+    gap: 8,
+    backgroundColor: C.elevated,
+  },
+  nextHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nextTag: { backgroundColor: C.lime, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  nextTagText: { fontFamily: Font.bold, fontSize: 12, color: C.onLime },
+  nextCode: { fontFamily: Font.regular, fontSize: 13, color: C.mutedOnInk },
+  nextTitle: { fontFamily: Font.displaySemi, fontSize: 20, lineHeight: 28, color: C.onElevated },
+  nextMeta: { fontFamily: Font.regular, fontSize: 14, color: C.mutedOnInk },
+  nextBtn: {
+    marginTop: 4,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: C.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  nextBtnText: { fontFamily: Font.semi, fontSize: 15, color: C.onLime },
   searchPlaceholder: {
     flex: 1,
     minWidth: 0,
@@ -325,37 +384,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     color: C.text,
     textDecorationLine: 'underline',
   },
-  clearBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: C.accentBtnBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chips: {
-    gap: 8,
-    paddingHorizontal: 20,
-  },
-  chip: {
-    height: 44,
-    paddingHorizontal: 18,
-    borderRadius: 22,
-    backgroundColor: C.surface,
-    justifyContent: 'center',
-  },
-  chipActive: {
-    backgroundColor: C.selectedBg,
-  },
-  chipText: {
-    fontFamily: Font.medium,
-    fontSize: 15,
-    color: C.text,
-  },
-  chipTextActive: {
-    fontFamily: Font.semi,
-    color: C.selectedFg,
-  },
+
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'baseline',

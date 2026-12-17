@@ -20,6 +20,11 @@ export type AdminTour = {
   category: Tour['category'];
   scene: SceneColors;
   image_url?: string | null;
+  /** รูปเพิ่มเติม (ไม่รวมรูปหลัก) สูงสุด 8 รูป */
+  gallery?: string[];
+  /** พิกัดบนแผนที่ (undefined = ยังไม่ได้รัน migration 20261215000000) */
+  lat?: number | null;
+  lng?: number | null;
   airport: { code: string; city: string };
   days: number;
   nights: number;
@@ -98,6 +103,8 @@ const TOUR_BASE =
   'description, highlights, itinerary, max_per_booking, sort_order, is_published, agency_id, agencies (name), image_url, ';
 // ลองแบบมีคอลัมน์ดีลก่อน ถ้ายังไม่ได้รัน migration 20261213000000 ให้ถอยไปแบบเดิม
 const TOUR_COLUMN_SETS = [
+  TOUR_BASE + 'gallery, lat, lng, tour_departures (departure, seats_total, seats_booked, deal_pct, deal_until)', // 20261215000000
+  TOUR_BASE + 'gallery, tour_departures (departure, seats_total, seats_booked, deal_pct, deal_until)', // 20261213030000
   TOUR_BASE + 'tour_departures (departure, seats_total, seats_booked, deal_pct, deal_until)',
   TOUR_BASE + 'tour_departures (departure, seats_total, seats_booked)',
 ];
@@ -116,6 +123,17 @@ export function adminError(message: string): string {
     (m.includes('does not exist') || m.includes('could not find') || m.includes('schema cache'))
   )
     return 'ยังไม่ได้รัน migration รีวิว/ยอดขาย/แจ้งเตือน (20261213020000_reviews_sales_notifications.sql)';
+  if (
+    /agency_set_logo|agency_transfer_ownership|gallery|logo_url/.test(m) &&
+    (m.includes('does not exist') || m.includes('could not find') || m.includes('schema cache'))
+  )
+    return 'ยังไม่ได้รัน migration โลโก้/แกลเลอรี/โอนสิทธิ์ (20261213030000_agency_logo_gallery_owner.sql)';
+  if (/column tours\.(lat|lng)|'lat' column|'lng' column/.test(m))
+    return 'ยังไม่ได้รัน migration พิกัดทัวร์ (20261215000000_tour_coords.sql)';
+  if (m.includes('tours_coords_valid')) return 'พิกัดไม่ถูกต้อง (ละติจูด -90 ถึง 90, ลองจิจูด -180 ถึง 180)';
+  if (m.includes('invalid_member')) return 'โอนสิทธิ์ได้เฉพาะพนักงานในทีมของคุณ';
+  if (m.includes('invalid_logo_url')) return 'ไฟล์โลโก้ไม่ถูกต้อง ลองอัปโหลดใหม่';
+  if (m.includes('tours_gallery_max')) return 'ใส่รูปเพิ่มได้สูงสุด 8 รูป';
   if (m.includes('invite_invalid')) return 'รหัสเชิญไม่ถูกต้อง ถูกใช้ไปแล้ว หรือหมดอายุ';
   if (m.includes('not_owner')) return 'ทำรายการนี้ได้เฉพาะเจ้าของเอเจนซี';
   if (m.includes('agency_not_approved')) return 'เอเจนซียังไม่ได้รับอนุมัติ';
@@ -192,14 +210,22 @@ export async function getTourById(id: string): Promise<R<AdminTour | null>> {
   };
 }
 
-export type TourInput = Omit<AdminTour, 'tour_departures' | 'rating' | 'reviews' | 'agency_id' | 'agencies' | 'image_url'>;
+export type TourInput = Omit<
+  AdminTour,
+  'tour_departures' | 'rating' | 'reviews' | 'agency_id' | 'agencies' | 'image_url' | 'gallery' | 'lat' | 'lng'
+>;
 
 // ---------------------------------------------------------------
 // รูปทัวร์ (Supabase Storage bucket "tour-images", ไฟล์อยู่ที่ <tour_id>/...)
 // ---------------------------------------------------------------
 
 const IMAGE_BUCKET = 'tour-images';
+const LOGO_BUCKET = 'agency-logos';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+export const MAX_GALLERY = 8;
+
+export type PickedImage = { uri: string; mimeType?: string | null; base64?: string | null; fileSize?: number | null };
 const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -221,8 +247,8 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 /** path ในบักเก็ตจาก public URL (null = ไม่ใช่ไฟล์ที่อัปโหลดไว้) */
-function storagePath(url: string | null | undefined): string | null {
-  const marker = `/storage/v1/object/public/${IMAGE_BUCKET}/`;
+function storagePath(url: string | null | undefined, bucket = IMAGE_BUCKET): string | null {
+  const marker = `/storage/v1/object/public/${bucket}/`;
   const i = url?.indexOf(marker) ?? -1;
   return url && i >= 0 ? decodeURIComponent(url.slice(i + marker.length).split('?')[0]) : null;
 }
@@ -233,23 +259,12 @@ function storagePath(url: string | null | undefined): string | null {
  */
 export async function uploadTourImage(
   tourId: string,
-  file: { uri: string; mimeType?: string | null; base64?: string | null; fileSize?: number | null },
+  file: PickedImage,
   previousUrl?: string | null,
 ): Promise<R<string>> {
-  const mime = file.mimeType && IMAGE_TYPES[file.mimeType] ? file.mimeType : 'image/jpeg';
-  let bytes: Uint8Array | ArrayBuffer;
-  try {
-    bytes = file.base64 ? base64ToBytes(file.base64) : await (await fetch(file.uri)).arrayBuffer();
-  } catch {
-    return { data: null, error: 'อ่านไฟล์รูปไม่ได้ ลองเลือกรูปอื่น' };
-  }
-  if (bytes.byteLength > MAX_IMAGE_BYTES) return { data: null, error: 'รูปใหญ่เกิน 5 MB ลองเลือกรูปที่เล็กลง' };
-
-  const path = `${tourId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${IMAGE_TYPES[mime]}`;
-  const up = await supabase.storage.from(IMAGE_BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
-  if (up.error) return { data: null, error: imageError(up.error.message) };
-
-  const url = supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  const up = await uploadImageFile(IMAGE_BUCKET, tourId, file, MAX_IMAGE_BYTES);
+  if (up.data === null) return up;
+  const { path, url } = up.data;
   const { error } = await supabase.from('tours').update({ image_url: url }).eq('id', tourId);
   if (error) {
     await supabase.storage.from(IMAGE_BUCKET).remove([path]);
@@ -258,6 +273,127 @@ export async function uploadTourImage(
   const old = storagePath(previousUrl);
   if (old) await supabase.storage.from(IMAGE_BUCKET).remove([old]);
   return { data: url, error: null };
+}
+
+/** อัปโหลดไฟล์รูปไปที่ <folder>/... คืน path และ public URL */
+async function uploadImageFile(
+  bucket: string,
+  folder: string,
+  file: PickedImage,
+  maxBytes: number,
+): Promise<R<{ path: string; url: string }>> {
+  const mime = file.mimeType && IMAGE_TYPES[file.mimeType] ? file.mimeType : 'image/jpeg';
+  let bytes: Uint8Array | ArrayBuffer;
+  try {
+    bytes = file.base64 ? base64ToBytes(file.base64) : await (await fetch(file.uri)).arrayBuffer();
+  } catch {
+    return { data: null, error: 'อ่านไฟล์รูปไม่ได้ ลองเลือกรูปอื่น' };
+  }
+  if (bytes.byteLength > maxBytes)
+    return { data: null, error: `รูปใหญ่เกิน ${maxBytes / 1024 / 1024} MB ลองเลือกรูปที่เล็กลง` };
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${IMAGE_TYPES[mime]}`;
+  const up = await supabase.storage.from(bucket).upload(path, bytes, { contentType: mime, upsert: false });
+  if (up.error) return { data: null, error: imageError(up.error.message, bucket) };
+  return { data: { path, url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl }, error: null };
+}
+
+async function removeStoredImages(urls: (string | null | undefined)[], bucket = IMAGE_BUCKET) {
+  const paths = urls.map((u) => storagePath(u, bucket)).filter((p): p is string => !!p);
+  if (paths.length > 0) await supabase.storage.from(bucket).remove(paths);
+}
+
+/** เพิ่มรูปในแกลเลอรีทัวร์ (ต่อท้าย) คืนแกลเลอรีใหม่ */
+export async function addTourGalleryImage(tourId: string, file: PickedImage, gallery: string[]): Promise<R<string[]>> {
+  if (gallery.length >= MAX_GALLERY) return { data: null, error: `ใส่รูปเพิ่มได้สูงสุด ${MAX_GALLERY} รูป` };
+  const up = await uploadImageFile(IMAGE_BUCKET, tourId, file, MAX_IMAGE_BYTES);
+  if (up.data === null) return up;
+  const next = [...gallery, up.data.url];
+  const { error } = await supabase.from('tours').update({ gallery: next }).eq('id', tourId);
+  if (error) {
+    await supabase.storage.from(IMAGE_BUCKET).remove([up.data.path]);
+    return fail(error);
+  }
+  return { data: next, error: null };
+}
+
+/** ลบรูปออกจากแกลเลอรี (และลบไฟล์) */
+export async function removeTourGalleryImage(tourId: string, url: string, gallery: string[]): Promise<R<string[]>> {
+  const next = gallery.filter((u) => u !== url);
+  const { error } = await supabase.from('tours').update({ gallery: next }).eq('id', tourId);
+  if (error) return fail(error);
+  await removeStoredImages([url]);
+  return { data: next, error: null };
+}
+
+/** เลื่อนรูปในแกลเลอรี (dir -1 = ไปข้างหน้า, 1 = ไปข้างหลัง) */
+export async function moveTourGalleryImage(
+  tourId: string,
+  url: string,
+  dir: -1 | 1,
+  gallery: string[],
+): Promise<R<string[]>> {
+  const i = gallery.indexOf(url);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= gallery.length) return { data: gallery, error: null };
+  const next = [...gallery];
+  [next[i], next[j]] = [next[j], next[i]];
+  const { error } = await supabase.from('tours').update({ gallery: next }).eq('id', tourId);
+  return error ? fail(error) : { data: next, error: null };
+}
+
+/** สลับรูปในแกลเลอรีขึ้นเป็นรูปหลัก (รูปหลักเดิมที่อัปโหลดไว้ย้ายมาอยู่ที่ตำแหน่งนั้นแทน) */
+export async function makeGalleryImageCover(
+  tourId: string,
+  url: string,
+  gallery: string[],
+  currentCover: string | null | undefined,
+): Promise<R<{ cover: string; gallery: string[] }>> {
+  const keepOld = !!storagePath(currentCover);
+  const next = gallery.flatMap((u) => (u === url ? (keepOld ? [currentCover!] : []) : [u]));
+  const { error } = await supabase.from('tours').update({ image_url: url, gallery: next }).eq('id', tourId);
+  return error ? fail(error) : { data: { cover: url, gallery: next }, error: null };
+}
+
+// ---------------------------------------------------------------
+// โลโก้เอเจนซี (bucket "agency-logos", ไฟล์อยู่ที่ <agency_id>/..., แก้ได้เฉพาะเจ้าของ)
+// ---------------------------------------------------------------
+
+export async function uploadAgencyLogo(
+  agencyId: string,
+  file: PickedImage,
+  previousUrl?: string | null,
+): Promise<R<string>> {
+  const up = await uploadImageFile(LOGO_BUCKET, agencyId, file, MAX_LOGO_BYTES);
+  if (up.data === null) return up;
+  const { error } = await supabase.rpc('agency_set_logo', { p_agency: agencyId, p_url: up.data.url });
+  if (error) {
+    await supabase.storage.from(LOGO_BUCKET).remove([up.data.path]);
+    return fail(error);
+  }
+  await removeStoredImages([previousUrl], LOGO_BUCKET);
+  return { data: up.data.url, error: null };
+}
+
+export async function removeAgencyLogo(agencyId: string, currentUrl: string | null | undefined): Promise<R<true>> {
+  const { error } = await supabase.rpc('agency_set_logo', { p_agency: agencyId, p_url: null });
+  if (error) return fail(error);
+  await removeStoredImages([currentUrl], LOGO_BUCKET);
+  return { data: true, error: null };
+}
+
+/** ตั้งตำแหน่งทัวร์บนแผนที่ (null = ไม่แสดงบนแผนที่) */
+export async function setTourLocation(tourId: string, coords: { lat: number; lng: number } | null): Promise<R<true>> {
+  const { error } = await supabase
+    .from('tours')
+    .update({ lat: coords?.lat ?? null, lng: coords?.lng ?? null })
+    .eq('id', tourId);
+  return error ? fail(error) : { data: true, error: null };
+}
+
+/** เจ้าของโอนสิทธิ์ให้พนักงานในทีม (ตัวเองกลายเป็นพนักงาน) */
+export async function transferAgencyOwnership(userId: string): Promise<R<true>> {
+  const { error } = await supabase.rpc('agency_transfer_ownership', { p_user: userId });
+  return error ? fail(error) : { data: true, error: null };
 }
 
 /** เอารูปที่อัปโหลดออก กลับไปใช้ภาพวิวสำเร็จรูป */
@@ -269,13 +405,15 @@ export async function removeTourImage(tourId: string, currentUrl: string | null 
   return { data: true, error: null };
 }
 
-function imageError(message: string): string {
+function imageError(message: string, bucket = IMAGE_BUCKET): string {
   const m = message.toLowerCase();
-  if (m.includes('bucket not found')) return 'ยังไม่มีที่เก็บรูป (ยังไม่ได้รัน migration 20261213010000)';
+  const logo = bucket === LOGO_BUCKET;
+  if (m.includes('bucket not found'))
+    return `ยังไม่มีที่เก็บรูป (ยังไม่ได้รัน migration ${logo ? '20261213030000' : '20261213010000'})`;
   if (m.includes('row-level security') || m.includes('unauthorized') || m.includes('403'))
-    return 'ไม่มีสิทธิ์อัปโหลดรูปให้ทัวร์นี้';
+    return logo ? 'เปลี่ยนโลโก้ได้เฉพาะเจ้าของเอเจนซี' : 'ไม่มีสิทธิ์อัปโหลดรูปให้ทัวร์นี้';
   if (m.includes('mime') || m.includes('invalid_mime_type')) return 'รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP';
-  if (m.includes('size') || m.includes('too large')) return 'รูปใหญ่เกิน 5 MB';
+  if (m.includes('size') || m.includes('too large')) return logo ? 'รูปใหญ่เกิน 2 MB' : 'รูปใหญ่เกิน 5 MB';
   if (/network|fetch/.test(m)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้';
   return 'อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่';
 }
@@ -468,6 +606,7 @@ export async function reviewAgency(
 
 export type AgencySettings = {
   name: string;
+  logo_url: string | null;
   description: string;
   cancel_policy: CancelPolicy;
   phone: string;
@@ -479,9 +618,16 @@ export type AgencySettings = {
 export async function getAgencySettings(agencyId: string): Promise<R<AgencySettings>> {
   let res = await supabase
     .from('agencies')
-    .select('name, description, cancel_policy, agency_private (phone, email, license_no, commission_rate)')
+    .select('name, description, cancel_policy, logo_url, agency_private (phone, email, license_no, commission_rate)')
     .eq('id', agencyId)
     .maybeSingle();
+  if (res.error && isMissingColumn(res.error.message)) {
+    res = await supabase
+      .from('agencies')
+      .select('name, description, cancel_policy, agency_private (phone, email, license_no, commission_rate)')
+      .eq('id', agencyId)
+      .maybeSingle();
+  }
   if (res.error && isMissingColumn(res.error.message)) {
     res = await supabase
       .from('agencies')
@@ -496,12 +642,14 @@ export async function getAgencySettings(agencyId: string): Promise<R<AgencySetti
     name: string;
     description: string;
     cancel_policy?: string;
+    logo_url?: string | null;
     agency_private: P | P[] | null;
   };
   const p = Array.isArray(row.agency_private) ? (row.agency_private[0] ?? null) : row.agency_private;
   return {
     data: {
       name: row.name,
+      logo_url: row.logo_url ?? null,
       description: row.description ?? '',
       cancel_policy: asPolicy(row.cancel_policy),
       phone: p?.phone ?? '',
@@ -515,7 +663,7 @@ export async function getAgencySettings(agencyId: string): Promise<R<AgencySetti
 
 export async function saveAgencySettings(
   agencyId: string,
-  s: Omit<AgencySettings, 'commission_rate'>,
+  s: Omit<AgencySettings, 'commission_rate' | 'logo_url'>,
 ): Promise<R<true>> {
   const pub = await supabase
     .from('agencies')

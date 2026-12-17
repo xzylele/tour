@@ -3,19 +3,33 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AgencyAvatar } from '@/components/agency-avatar';
 import { DealBadge } from '@/components/deal-badge';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { ReviewItem, Stars } from '@/components/reviews';
-import { Scene } from '@/components/scene';
+import { TourGallery } from '@/components/tour-gallery';
 import { HOME } from '@/constants/routes';
 import { Font, MaxContentWidth } from '@/constants/theme';
 import { makeStyles, useColors } from '@/theme/theme-provider';
 import { useTours } from '@/store/tours';
 import { bestDeal, dealPct } from '@/lib/deals';
-import { formatBaht, formatShortThaiDate, formatThaiDate } from '@/lib/format';
+import { formatBaht, formatThaiDate, todayIso } from '@/lib/format';
 import { useBookings } from '@/store/bookings';
+import { useCompare } from '@/store/compare';
 import { listTourReviews, type Review } from '@/lib/reviews-api';
+import { supabaseConfigured } from '@/lib/supabase';
+import { useAuth } from '@/store/auth';
+
+const DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+/** วันในสัปดาห์ วันที่ และเดือนแบบย่อ จากวันที่ YYYY-MM-DD */
+function dateParts(iso: string): [string, string, string] {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return [DOW[dt.getUTCDay()], String(d), MON[m - 1]];
+}
 
 const HERO_H = 336;
 
@@ -27,6 +41,8 @@ export default function TourDetailScreen() {
   const tour = getTour(id);
   const insets = useSafeAreaInsets();
   const { favorites, toggleFavorite } = useBookings();
+  const compare = useCompare();
+  const { agency: myAgency } = useAuth();
   const [reviews, setReviews] = useState<{ tourId: string; list: Review[] } | null>(null);
 
   useEffect(() => {
@@ -51,13 +67,16 @@ export default function TourDetailScreen() {
   }
 
   const saved = favorites.includes(tour.id);
+  const inCompare = compare.has(tour.id);
   const deal = bestDeal(tour);
-  const barBottom = Math.max(insets.bottom, 16);
+  const barBottom = Math.max(insets.bottom, 12);
+  const today = todayIso();
+  const upcoming = tour.departures.filter((d) => d >= today).slice(0, 8);
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: barBottom + 72 + 28 }}>
-        <Scene scene={tour.scene} image={tour.image} style={{ height: HERO_H }} />
+      <ScrollView contentContainerStyle={{ paddingBottom: barBottom + 76 + 20 }}>
+        <TourGallery scene={tour.scene} cover={tour.image} gallery={tour.gallery} height={HERO_H} />
 
         <View style={styles.sheet}>
           <View style={styles.inner}>
@@ -66,18 +85,40 @@ export default function TourDetailScreen() {
                 {tour.title}
               </Text>
               <Text style={styles.body}>{tour.location}</Text>
-              {tour.agency && (
+            </View>
+
+            {tour.agency && (
+              <View style={styles.agencyCard}>
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel={`ดูเอเจนซี ${tour.agency.name}`}
                   onPress={() => router.push({ pathname: '/agency/[id]', params: { id: tour.agency!.id } })}
-                  hitSlop={8}
                   style={styles.agencyLink}>
-                  <Text style={styles.agency}>จัดโดย {tour.agency.name}</Text>
-                  <Icon name="arrowRight" size={14} color={C.text} />
+                  <AgencyAvatar id={tour.agency.id} name={tour.agency.name} size={40} logoUrl={tour.agency.logo} />
+                  <View style={styles.flex}>
+                    <Text style={styles.agency} numberOfLines={1}>
+                      {tour.agency.name}
+                    </Text>
+                    <Text style={styles.agencySub}>ผู้จัดทัวร์ · ดูทัวร์อื่น ๆ</Text>
+                  </View>
                 </Pressable>
-              )}
-            </View>
+                {supabaseConfigured && myAgency?.id !== tour.agency.id && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`ถามเอเจนซี ${tour.agency.name} เกี่ยวกับทัวร์นี้`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/chat/[id]',
+                        params: { id: 'new', agency: tour.agency!.id, tour: tour.id },
+                      })
+                    }
+                    style={({ pressed }) => [styles.askBtn, pressed && { opacity: 0.6 }]}>
+                    <Icon name="chat" size={16} color={C.text} />
+                    <Text style={styles.askText}>ถามเอเจนซี</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
 
             <View style={styles.bento}>
               <View style={[styles.tile, styles.tileInk]}>
@@ -110,6 +151,56 @@ export default function TourDetailScreen() {
               </View>
             )}
 
+            {upcoming.length > 0 && (
+              <View style={styles.dateBlock}>
+                <Text style={styles.h3}>เลือกวันเดินทาง</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dateRow}>
+                  {upcoming.map((d) => {
+                    const seats = tour.seatsLeft?.[d];
+                    const full = seats !== undefined && seats <= 0;
+                    const pct = dealPct(tour, d);
+                    const [dow, day, mon] = dateParts(d);
+                    return (
+                      <Pressable
+                        key={d}
+                        accessibilityRole="button"
+                        accessibilityLabel={`จองรอบ ${formatThaiDate(d)}${full ? ' เต็มแล้ว' : ''}`}
+                        onPress={() => router.push({ pathname: '/book/[id]', params: { id: tour.id, departure: d } })}
+                        style={({ pressed }) => [styles.dateChip, full && styles.dateFull, pressed && { opacity: 0.7 }]}>
+                        <Text style={styles.dateSmall}>
+                          {dow} {mon}
+                        </Text>
+                        <Text style={styles.dateDay}>{day}</Text>
+                        <Text style={[styles.dateSmall, pct > 0 && !full && styles.dateDeal]}>
+                          {full ? 'เต็ม' : pct > 0 ? `ลด ${pct}%` : seats !== undefined ? `เหลือ ${seats}` : 'ว่าง'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+
+            <View style={styles.compareRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: inCompare }}
+                accessibilityLabel={inCompare ? 'เอาออกจากการเปรียบเทียบ' : 'เพิ่มในการเปรียบเทียบ'}
+                disabled={!inCompare && compare.full}
+                onPress={() => compare.toggle(tour.id)}
+                style={[styles.compareBtn, inCompare && styles.compareBtnOn, !inCompare && compare.full && styles.dim]}>
+                <Text style={[styles.compareText, inCompare && styles.compareTextOn]}>
+                  {inCompare ? '✓ อยู่ในการเปรียบเทียบ' : compare.full ? 'เปรียบเทียบเต็มแล้ว (3)' : '⇄ เปรียบเทียบ'}
+                </Text>
+              </Pressable>
+              {compare.ids.length > 0 && (
+                <Pressable accessibilityRole="button" onPress={() => router.push('/compare')} style={styles.compareLink}>
+                  <Text style={styles.compareLinkText}>ดูตาราง ({compare.ids.length})</Text>
+                </Pressable>
+              )}
+            </View>
+
+
             <Text style={styles.paragraph}>{tour.description}</Text>
 
             <Text style={styles.h2}>ไฮไลต์</Text>
@@ -141,12 +232,6 @@ export default function TourDetailScreen() {
               ))}
             </View>
 
-            <Text style={styles.h2}>วันเดินทางที่เปิดจอง</Text>
-            <Text style={styles.body}>
-              {tour.departures
-                .map((d) => formatShortThaiDate(d) + (dealPct(tour, d) > 0 ? ` (🔥 -${dealPct(tour, d)}%)` : ''))
-                .join('  ·  ')}
-            </Text>
 
             <View style={styles.reviewHead}>
               <Text style={styles.h2}>รีวิวจากผู้เดินทาง</Text>
@@ -186,18 +271,21 @@ export default function TourDetailScreen() {
       </Pressable>
 
       {/* แถบราคา + ปุ่มจอง */}
-      <View style={[styles.bar, { bottom: barBottom }]}>
-        <View>
-          <Text style={styles.barLabel}>
-            {deal ? `เริ่มต้น / ท่าน · ปกติ ${formatBaht(tour.price)}` : 'เริ่มต้น / ท่าน'}
-          </Text>
-          <Text style={styles.barPrice}>{formatBaht(deal?.price ?? tour.price)}</Text>
+      <View style={[styles.bar, { paddingBottom: barBottom }]}>
+        <View style={styles.barInner}>
+          <View style={styles.flex}>
+            <Text style={styles.barLabel}>
+              {deal ? `เริ่มต้น / ท่าน · ปกติ ${formatBaht(tour.price)}` : 'เริ่มต้น / ท่าน'}
+            </Text>
+            <Text style={styles.barPrice}>{formatBaht(deal?.price ?? tour.price)}</Text>
+          </View>
+          <PrimaryButton
+            title="จองเลย"
+            variant="primary"
+            arrow
+            onPress={() => router.push({ pathname: '/book/[id]', params: { id: tour.id } })}
+          />
         </View>
-        <PrimaryButton
-          title="เลือกวันและจอง"
-          arrow
-          onPress={() => router.push({ pathname: '/book/[id]', params: { id: tour.id } })}
-        />
       </View>
     </View>
   );
@@ -227,6 +315,71 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     paddingTop: 22,
     gap: 14,
   },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  compareBtn: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: C.surface,
+    justifyContent: 'center',
+  },
+  compareBtnOn: {
+    backgroundColor: C.selectedBg,
+  },
+  compareText: {
+    fontFamily: Font.semi,
+    fontSize: 13,
+    color: C.text,
+  },
+  compareTextOn: {
+    color: C.selectedFg,
+  },
+  dim: {
+    opacity: 0.5,
+  },
+  compareLink: {
+    height: 40,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+  },
+  compareLinkText: {
+    fontFamily: Font.semi,
+    fontSize: 13,
+    color: C.text,
+    textDecorationLine: 'underline',
+  },
+  dateBlock: { gap: 8 },
+  h3: { fontFamily: Font.semi, fontSize: 16, lineHeight: 24, color: C.text },
+  dateRow: { gap: 8 },
+  dateChip: {
+    width: 76,
+    height: 80,
+    borderRadius: 14,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.track,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateFull: { backgroundColor: C.bg, borderStyle: 'dashed', borderColor: C.dotted, opacity: 0.7 },
+  dateSmall: { fontFamily: Font.regular, fontSize: 12, color: C.muted },
+  dateDeal: { fontFamily: Font.semi, color: C.heartOn },
+  dateDay: { fontFamily: Font.display, fontSize: 20, lineHeight: 28, color: C.text },
+  agencyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.track,
+    backgroundColor: C.surface,
+  },
+  agencySub: { fontFamily: Font.regular, fontSize: 12, color: C.muted },
   inner: {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -258,16 +411,31 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   agency: {
     fontFamily: Font.semi,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
     color: C.text,
-    marginTop: 2,
   },
-  agencyLink: {
+  askBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.text,
+  },
+  askText: {
+    fontFamily: Font.semi,
+    fontSize: 14,
+    color: C.text,
+  },
+  agencyLink: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   reviewHead: {
     flexDirection: 'row',
@@ -392,24 +560,27 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   bar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    maxWidth: MaxContentWidth - 32,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    backgroundColor: C.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.track,
+  },
+  barInner: {
+    width: '100%',
+    maxWidth: MaxContentWidth - 40,
     alignSelf: 'center',
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: C.elevated,
-    paddingLeft: 22,
-    paddingRight: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    gap: 16,
   },
   barLabel: {
     fontFamily: Font.regular,
     fontSize: 12,
-    color: C.mutedOnInk,
+    color: C.muted,
   },
   dealCard: {
     gap: 8,
@@ -427,6 +598,6 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     fontFamily: Font.display,
     fontSize: 22,
     lineHeight: 30,
-    color: C.onElevated,
+    color: C.text,
   },
 }));

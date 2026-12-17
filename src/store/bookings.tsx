@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { MOCK_BOOKINGS, MOCK_FAVORITES } from '@/data/mock-bookings';
 import { daysUntil, refundPct, type CancelPolicy } from '@/lib/refunds';
 import { todayIso } from '@/lib/format';
+import { promoError } from '@/lib/promo-api';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/store/auth';
 
@@ -36,6 +37,14 @@ export type Booking = {
   discountPct?: number;
   /** ราคาเต็มก่อนหักดีล */
   originalTotal?: number;
+  /** โค้ดส่วนลดที่ใช้ และส่วนลด (บาท) */
+  promoCode?: string;
+  promoDiscount?: number;
+  /** ราคาต่อคน ณ ตอนจอง (หลังดีล ก่อนโค้ด) ไม่มีในการจองก่อน migration 20261216000000 */
+  adultPrice?: number;
+  childPrice?: number;
+  /** เครดิตที่ใช้จ่ายการจองนี้ (บาท) ลูกค้าจ่ายเงินจริง = total - creditUsed */
+  creditUsed?: number;
   /** ยอดที่คืนให้ลูกค้าหลังยกเลิก (บาท) */
   refundAmount?: number;
   refundedAt?: number;
@@ -63,7 +72,14 @@ export type NewBooking = Omit<
   | 'originalTotal'
   | 'refundAmount'
   | 'refundedAt'
+  | 'promoDiscount'
+  | 'adultPrice'
+  | 'childPrice'
+  | 'creditUsed'
 >;
+
+/** ข้อมูลเพิ่มตอนจองที่ไม่ได้เก็บใน Booking */
+export type BookingExtras = { addons?: { id: string; qty: number }[]; useCredit?: boolean };
 
 export type PaymentMethod = 'promptpay' | 'card';
 export type PayResult = 'paid' | 'failed' | 'expired' | 'already_paid';
@@ -75,7 +91,7 @@ type BookingsContextValue = {
   requiresLogin: boolean;
   syncing: boolean;
   bookings: Booking[];
-  addBooking: (input: NewBooking) => Promise<Result<Booking>>;
+  addBooking: (input: NewBooking & BookingExtras) => Promise<Result<Booking>>;
   cancelBooking: (id: string) => Promise<void>;
   /** ยกเลิกการจองที่ชำระแล้ว: commit=false = ขอดูยอดคืนก่อน */
   cancelPaidBooking: (id: string, commit: boolean) => Promise<Result<RefundQuote>>;
@@ -118,6 +134,11 @@ type BookingRow = {
   original_total?: number | null;
   refund_amount?: number | null;
   refunded_at?: string | null;
+  promo_code?: string | null;
+  promo_discount?: number | null;
+  adult_price?: number | null;
+  child_price?: number | null;
+  credit_used?: number | null;
 };
 
 const fromRow = (r: BookingRow): Booking => ({
@@ -139,6 +160,11 @@ const fromRow = (r: BookingRow): Booking => ({
   originalTotal: r.original_total ?? undefined,
   refundAmount: r.refund_amount ?? undefined,
   refundedAt: r.refunded_at ? Date.parse(r.refunded_at) : undefined,
+  promoCode: r.promo_code ?? undefined,
+  promoDiscount: r.promo_discount || undefined,
+  adultPrice: r.adult_price ?? undefined,
+  childPrice: r.child_price ?? undefined,
+  creditUsed: r.credit_used || undefined,
 });
 
 // ข้อความจากฟังก์ชัน create_booking ในฐานข้อมูล → ภาษาไทย
@@ -149,6 +175,9 @@ function bookingError(message: string): string {
     return 'ไม่พบรอบเดินทางนี้ อาจถูกยกเลิกไปแล้ว';
   if (message.includes('invalid_travellers')) return 'จำนวนผู้เดินทางไม่ถูกต้อง';
   if (message.includes('not_authenticated')) return 'กรุณาเข้าสู่ระบบก่อนจอง';
+  if (message.includes('promo_')) return promoError(message);
+  if (message.includes('addon_unavailable')) return 'บริการเสริมบางรายการปิดขายแล้ว กรุณาเลือกใหม่';
+  if (message.includes('invalid_addons')) return 'บริการเสริมไม่ถูกต้อง กรุณาเลือกใหม่';
   return 'จองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
 }
 
@@ -157,6 +186,12 @@ const BOOKING_COLUMNS =
 
 // คอลัมน์ใหม่ตามลำดับ migration: ถ้ายังไม่ได้รันไฟล์ไหน ให้ถอยไปชุดที่น้อยกว่า
 const BOOKING_COLUMN_SETS = [
+  BOOKING_COLUMNS +
+    ', payment_due_at, ticket_token, checked_in_at, discount_pct, original_total, refund_amount, refunded_at, promo_code, promo_discount, adult_price, child_price, credit_used', // 20261220000000
+  BOOKING_COLUMNS +
+    ', payment_due_at, ticket_token, checked_in_at, discount_pct, original_total, refund_amount, refunded_at, promo_code, promo_discount, adult_price, child_price', // 20261216000000
+  BOOKING_COLUMNS +
+    ', payment_due_at, ticket_token, checked_in_at, discount_pct, original_total, refund_amount, refunded_at, promo_code, promo_discount', // 20261215020000
   BOOKING_COLUMNS +
     ', payment_due_at, ticket_token, checked_in_at, discount_pct, original_total, refund_amount, refunded_at', // 20261213010000
   BOOKING_COLUMNS + ', payment_due_at, ticket_token, checked_in_at, discount_pct, original_total', // 20261213000000
@@ -262,7 +297,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     };
   }, [configured, userId]);
 
-  const addBooking = async (input: NewBooking): Promise<Result<Booking>> => {
+  const addBooking = async ({ addons, useCredit, ...input }: NewBooking & BookingExtras): Promise<Result<Booking>> => {
     if (!configured) {
       const booking: Booking = {
         ...input,
@@ -287,6 +322,12 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
         p_children: input.children,
         p_contact_name: input.contactName,
         p_contact_phone: input.contactPhone,
+        // ส่งเฉพาะตอนมีโค้ด: ฐานข้อมูลที่ยังไม่ได้รัน migration โค้ดส่วนลดจะได้จองแบบเดิมได้
+        ...(input.promoCode ? { p_promo: input.promoCode } : {}),
+        // บริการเสริม (migration 20261219000000) ส่งเฉพาะตอนเลือก
+        ...(addons && addons.length > 0 ? { p_addons: addons } : {}),
+        // ใช้เครดิต (migration 20261220000000) ส่งเฉพาะตอนเลือก
+        ...(useCredit ? { p_use_credit: true } : {}),
       })
       .single();
 

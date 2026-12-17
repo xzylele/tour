@@ -13,12 +13,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarSpace } from '@/components/app-tabs';
+import { CompareBar } from '@/components/compare-bar';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { TourListItem } from '@/components/tour-list-item';
+import { TourMap } from '@/components/tour-map';
 import { Font, MaxContentWidth } from '@/constants/theme';
 import { CATEGORIES } from '@/data/tours';
+import { fromPrice } from '@/lib/deals';
 import { formatBaht, todayIso } from '@/lib/format';
+import { REGIONS, regionAround, type MapPin, type MapRegion } from '@/lib/map-cluster';
 import {
   activeFilterCount,
   agenciesOf,
@@ -54,6 +58,8 @@ type Params = {
   deal?: string;
   /** '1' = เฉพาะทัวร์ที่กดหัวใจไว้ */
   saved?: string;
+  /** 'map' = ดูบนแผนที่ */
+  view?: string;
   /** เปลี่ยนค่าเมื่อต้องการให้ช่องค้นหาโฟกัส */
   focus?: string;
 };
@@ -64,6 +70,14 @@ const SORTS = Object.keys(SORT_LABEL) as SortKey[];
 const RATINGS = [0, 4, 4.5] as const;
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const SUGGESTIONS = ['ทะเล 3 วัน', 'ญี่ปุ่น', 'ไม่เกิน 5000', 'วันเดย์', 'เชียงใหม่', 'ยุโรป'];
+
+type Area = 'fit' | 'thailand' | 'asia' | 'europe';
+const AREAS: { key: Area; label: string }[] = [
+  { key: 'thailand', label: 'ไทย' },
+  { key: 'asia', label: 'เอเชีย' },
+  { key: 'europe', label: 'ยุโรป' },
+  { key: 'fit', label: 'ทุกทัวร์' },
+];
 
 const pick = <T extends string>(v: string | undefined, options: readonly T[], fallback: T): T =>
   v && (options as readonly string[]).includes(v) ? (v as T) : fallback;
@@ -100,6 +114,9 @@ export default function ExploreScreen() {
   const savedOnly = params.saved === '1';
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [sheet, setSheet] = useState(false);
+  const mapMode = params.view === 'map';
+  const [selected, setSelected] = useState<string | null>(null);
+  const [area, setArea] = useState<{ key: Area; n: number }>({ key: 'thailand', n: 0 });
 
   // คำค้นเก็บในเครื่อง (พิมพ์ลื่น) แต่ถ้าหน้าอื่นส่ง ?q= มาใหม่ ให้ใช้ค่านั้น
   const [text, setText] = useState(params.q ?? '');
@@ -122,10 +139,29 @@ export default function ExploreScreen() {
   const agencies = agenciesOf(tours);
   const filterCount = activeFilterCount(filters);
 
+  // แผนที่: เฉพาะทัวร์ที่มีพิกัด
+  const mapped = results.filter((t) => t.coords);
+  const pins: MapPin[] = mapped.map((t) => {
+    const price = fromPrice(t);
+    return { id: t.id, lat: t.coords!.lat, lng: t.coords!.lng, label: formatBaht(price), hot: price < t.price };
+  });
+  // ผลค้นหาเปลี่ยน (เปลี่ยนตัวกรอง) ให้แผนที่ซูมไปครอบทัวร์ที่เหลือ
+  const pinKey = pins.map((p) => p.id).join(',');
+  const [syncedPins, setSyncedPins] = useState(pinKey);
+  if (pinKey !== syncedPins) {
+    setSyncedPins(pinKey);
+    const narrowed = filterCount > 0 || filters.category !== 'ทั้งหมด' || text.trim() !== '' || savedOnly;
+    if (!loading && pins.length > 0) setArea((a) => ({ key: narrowed ? 'fit' : 'thailand', n: a.n + 1 }));
+  }
+  const mapRegion: MapRegion =
+    area.key === 'fit' ? (regionAround(pins, 1.5) ?? REGIONS.thailand) : REGIONS[area.key];
+  const selectedTour = mapped.find((t) => t.id === selected) ?? null;
+
   const set = (next: Partial<Record<keyof Params, string>>) => router.setParams(next);
   const clearAll = () => {
     setText('');
     set({ q: '', category: '', price: '', dur: '', month: '', agency: '', rating: '', sort: '', deal: '', saved: '' });
+    setSelected(null);
   };
 
   // ป้ายตัวกรองที่เปิดอยู่ (แตะเพื่อเอาออก)
@@ -164,7 +200,7 @@ export default function ExploreScreen() {
         ค้นหาทัวร์
       </Text>
 
-      <View style={styles.search}>
+      <View style={[styles.search, text.length > 0 && styles.searchOn]}>
         <Icon name="search" size={20} color={C.muted} strokeWidth={2} />
         <TextInput
           ref={inputRef}
@@ -183,14 +219,14 @@ export default function ExploreScreen() {
             accessibilityLabel="ล้างคำค้นหา"
             onPress={() => setText('')}
             style={styles.clearBtn}>
-            <Icon name="close" size={16} color={C.accentBtnFg} strokeWidth={2.4} />
+            <Icon name="close" size={16} color={C.text} strokeWidth={2.4} />
           </Pressable>
         )}
       </View>
 
       {understood.length > 0 && <Text style={styles.understood}>ค้นหาแบบ: {understood.join(' · ')}</Text>}
 
-      {text.length === 0 && filterCount === 0 && filters.category === 'ทั้งหมด' && (
+      {!mapMode && text.length === 0 && filterCount === 0 && filters.category === 'ทั้งหมด' && (
         <View style={styles.wrap}>
           {SUGGESTIONS.map((s) => (
             <Pressable key={s} accessibilityRole="button" onPress={() => setText(s)} style={styles.suggest}>
@@ -213,11 +249,13 @@ export default function ExploreScreen() {
       </ScrollView>
 
       <View style={styles.toolbar}>
+        <Text style={styles.count} numberOfLines={1}>{loading ? 'กำลังโหลด…' : `${results.length} ทัวร์`}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`ตัวกรอง ${filterCount} รายการ`}
           onPress={() => setSheet(true)}
           style={styles.toolBtn}>
+          <Icon name="filter" size={16} color={C.text} strokeWidth={2.2} />
           <Text style={styles.toolText}>ตัวกรอง</Text>
           {filterCount > 0 && (
             <View style={styles.badge}>
@@ -230,11 +268,22 @@ export default function ExploreScreen() {
           accessibilityLabel={`เรียงตาม ${SORT_LABEL[filters.sort]}`}
           onPress={() => setSheet(true)}
           style={styles.toolBtn}>
+          <Icon name="sort" size={16} color={C.text} strokeWidth={2.2} />
           <Text style={styles.toolText} numberOfLines={1}>
-            เรียง: {SORT_LABEL[filters.sort]}
+            {SORT_LABEL[filters.sort]}
           </Text>
         </Pressable>
-        <Text style={styles.count}>{loading ? 'กำลังโหลด…' : `${results.length} ทัวร์`}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={mapMode ? 'ดูแบบรายการ' : 'ดูบนแผนที่'}
+          onPress={() => {
+            setSelected(null);
+            set({ view: mapMode ? '' : 'map' });
+          }}
+          style={[styles.toolBtn, mapMode && styles.toolBtnOn]}>
+          <Icon name="pin" size={16} color={mapMode ? C.selectedFg : C.text} strokeWidth={2.2} />
+          <Text style={[styles.toolText, mapMode && styles.toolTextOn]}>{mapMode ? 'รายการ' : 'แผนที่'}</Text>
+        </Pressable>
       </View>
 
       {active.length > 0 && (
@@ -255,6 +304,81 @@ export default function ExploreScreen() {
     </View>
   );
 
+  const filterSheet = (
+    <FilterSheet
+      visible={sheet}
+      onClose={() => setSheet(false)}
+      filters={filters}
+      resultCount={results.length}
+      months={months}
+      agencies={agencies}
+      set={set}
+      onReset={() => set({ price: '', dur: '', month: '', agency: '', rating: '', sort: '', deal: '' })}
+    />
+  );
+
+  if (mapMode) {
+    const missing = results.length - mapped.length;
+    const open = selectedTour ? openDepartures(selectedTour, today) : [];
+    return (
+      <View style={styles.screen}>
+        <View style={[styles.mapHead, { paddingTop: insets.top + 12 }]}>{header}</View>
+        <View style={styles.mapArea}>
+          <TourMap
+            pins={pins}
+            selectedId={selected}
+            onSelect={setSelected}
+            region={mapRegion}
+            regionKey={`${area.key}:${area.n}`}
+            padding={{ top: 56, bottom: bottomSpace + 48 }}
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.areaBar} contentContainerStyle={styles.areaRow}>
+            {AREAS.map((a) => (
+              <Pressable
+                key={a.key}
+                accessibilityRole="button"
+                accessibilityLabel={`ซูมแผนที่ไปที่${a.label}`}
+                onPress={() => setArea((s) => ({ key: a.key, n: s.n + 1 }))}
+                style={styles.areaChip}>
+                <Text style={styles.areaText}>{a.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View pointerEvents="box-none" style={[styles.mapFoot, { bottom: bottomSpace - 4 }]}>
+            {selectedTour ? (
+              <View style={styles.mapCard}>
+                <View style={styles.flex}>
+                  <TourListItem
+                    tour={selectedTour}
+                    nextDeparture={monthKey ? open.find((d) => d.startsWith(monthKey)) : open[0]}
+                  />
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="ปิดการ์ดทัวร์"
+                  onPress={() => setSelected(null)}
+                  style={styles.cardClose}>
+                  <Icon name="close" size={14} color={C.text} strokeWidth={2.4} />
+                </Pressable>
+              </View>
+            ) : (
+              !loading && (
+                <View style={styles.mapHint}>
+                  <Text style={styles.mapHintText}>
+                    {results.length === 0
+                      ? 'ไม่พบทัวร์ที่ตรงกับที่ค้นหา'
+                      : `แตะหมุดเพื่อดูทัวร์${missing > 0 ? ` · ${missing} ทัวร์ไม่มีตำแหน่งบนแผนที่` : ''}`}
+                  </Text>
+                </View>
+              )
+            )}
+          </View>
+        </View>
+        {filterSheet}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <FlatList
@@ -272,7 +396,7 @@ export default function ExploreScreen() {
               <Text style={styles.emptyTitle}>
                 {savedOnly && favorites.length === 0 ? 'ยังไม่ได้บันทึกทัวร์ไว้' : 'ไม่พบทัวร์ที่ตรงกับที่ค้นหา'}
               </Text>
-              <Text style={styles.count}>
+              <Text style={styles.emptyText}>
                 {savedOnly && favorites.length === 0
                   ? 'กดรูปหัวใจบนทัวร์ที่ชอบ แล้วกลับมาดูรวมกันได้ที่นี่'
                   : 'ลองใช้คำที่สั้นลง หรือเอาตัวกรองบางอันออก'}
@@ -283,19 +407,11 @@ export default function ExploreScreen() {
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: bottomSpace }]}
+        contentContainerStyle={[styles.list, { paddingTop: insets.top + 12, paddingBottom: bottomSpace + 56 }]}
       />
 
-      <FilterSheet
-        visible={sheet}
-        onClose={() => setSheet(false)}
-        filters={filters}
-        resultCount={results.length}
-        months={months}
-        agencies={agencies}
-        set={set}
-        onReset={() => set({ price: '', dur: '', month: '', agency: '', rating: '', sort: '', deal: '' })}
-      />
+      <CompareBar bottom={bottomSpace - 4} />
+      {filterSheet}
     </View>
   );
 }
@@ -425,20 +541,23 @@ const useStyles = makeStyles((C) =>
     h2: { fontFamily: Font.displaySemi, fontSize: 18, lineHeight: 26, color: C.text },
     search: {
       height: 56,
-      borderRadius: 28,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: 'transparent',
       backgroundColor: C.surface,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingLeft: 18,
+      paddingLeft: 16,
       paddingRight: 6,
     },
+    searchOn: { borderColor: C.text },
     searchInput: { flex: 1, minWidth: 0, height: '100%', fontFamily: Font.regular, fontSize: 16, color: C.text },
     clearBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: C.accentBtnBg,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: C.surfaceMuted,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -454,23 +573,65 @@ const useStyles = makeStyles((C) =>
     },
     suggestText: { fontFamily: Font.medium, fontSize: 13, color: C.text },
     chipsRow: { gap: 8, paddingRight: 20 },
-    chip: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.surface, justifyContent: 'center' },
-    chipActive: { backgroundColor: C.selectedBg },
+    chip: { height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: C.track, backgroundColor: C.surface, justifyContent: 'center' },
+    chipActive: { backgroundColor: C.selectedBg, borderColor: C.selectedBg },
     chipText: { fontFamily: Font.medium, fontSize: 14, color: C.text },
     chipTextActive: { fontFamily: Font.semi, color: C.selectedFg },
-    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     toolBtn: {
       height: 40,
-      paddingHorizontal: 14,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: C.track,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      backgroundColor: C.surface,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
       flexShrink: 1,
     },
     toolText: { fontFamily: Font.semi, fontSize: 13, color: C.text },
+    toolBtnOn: { backgroundColor: C.selectedBg },
+    toolTextOn: { color: C.selectedFg },
+    mapHead: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 12 },
+    mapArea: { flex: 1 },
+    areaBar: { position: 'absolute', top: 10, left: 0, right: 0, flexGrow: 0 },
+    areaRow: { gap: 8, paddingHorizontal: 12 },
+    areaChip: {
+      height: 36,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      backgroundColor: C.bg,
+      justifyContent: 'center',
+      boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
+    },
+    areaText: { fontFamily: Font.semi, fontSize: 13, color: C.text },
+    mapFoot: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
+    mapCard: {
+      width: '100%',
+      maxWidth: 520,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 4,
+      padding: 8,
+      borderRadius: 24,
+      backgroundColor: C.bg,
+      boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
+    },
+    cardClose: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: C.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mapHint: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 18,
+      backgroundColor: C.bg,
+      boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
+    },
+    mapHintText: { fontFamily: Font.medium, fontSize: 13, color: C.text },
     badge: {
       minWidth: 20,
       height: 20,
@@ -481,7 +642,7 @@ const useStyles = makeStyles((C) =>
       justifyContent: 'center',
     },
     badgeText: { fontFamily: Font.bold, fontSize: 11, color: C.onLime },
-    count: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted, marginLeft: 'auto' },
+    count: { flex: 1, fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted },
     activeChip: {
       height: 32,
       paddingHorizontal: 12,
@@ -494,6 +655,7 @@ const useStyles = makeStyles((C) =>
     activeText: { fontFamily: Font.medium, fontSize: 12, color: C.selectedFg },
     empty: { alignItems: 'center', gap: 8, paddingVertical: 40 },
     emptyTitle: { fontFamily: Font.semi, fontSize: 16, color: C.text },
+    emptyText: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted, textAlign: 'center' },
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
       maxHeight: '86%',

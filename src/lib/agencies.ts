@@ -6,6 +6,8 @@ import { OFFICIAL_AGENCY_ID } from '@/lib/admin-api';
 export type AgencyStats = {
   id: string;
   name: string;
+  /** โลโก้ที่อัปโหลด (ไม่มี = ใช้ตัวอักษรย่อ) */
+  logo?: string | null;
   tourCount: number;
   /** คะแนนเฉลี่ยถ่วงด้วยจำนวนรีวิว (0 = ยังไม่มีรีวิว) */
   rating: number;

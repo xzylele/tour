@@ -7,6 +7,9 @@ import { useTabBarSpace } from '@/components/app-tabs';
 import { Icon, type IconName } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { PushPrompt } from '@/components/push-prompt';
+import { TierCard } from '@/components/tier-card';
+import { useMembership } from '@/hooks/use-membership';
+import { useUnreadChats } from '@/hooks/use-unread-chats';
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { ADMIN } from '@/constants/routes';
 import { Font, MaxContentWidth } from '@/constants/theme';
@@ -30,6 +33,8 @@ export default function ProfileScreen() {
   const { bookings, favorites, syncing } = useBookings();
   const { configured, user, signOut, isAdmin, agency } = useAuth();
   const unread = useUnreadNotifications();
+  const unreadChats = useUnreadChats('user');
+  const { data: membership } = useMembership();
   const today = todayIso();
   const upcoming = bookings.filter((b) => b.status !== 'ยกเลิก' && b.departure >= today).length;
 
@@ -43,7 +48,7 @@ export default function ProfileScreen() {
 
         <View style={styles.hero}>
           <View style={styles.avatar}>
-            <Icon name="user" size={28} color={C.onLime} filled />
+            <Icon name="user" size={26} color={C.lime} filled />
           </View>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
@@ -59,37 +64,57 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.stats}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`ทริปที่กำลังจะถึง ${upcoming} ทริป`}
-            onPress={() => router.navigate('/trips')}
-            style={({ pressed }) => [styles.stat, pressed && styles.pressed]}>
-            <Text style={styles.statValue}>{upcoming}</Text>
-            <Text style={styles.statLabel}>ทริปที่กำลังจะถึง →</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`ดูทัวร์ที่บันทึกไว้ ${favorites.length} ทัวร์`}
-            onPress={() => router.navigate({ pathname: '/explore', params: { saved: '1' } })}
-            style={({ pressed }) => [styles.stat, pressed && styles.pressed]}>
-            <Text style={styles.statValue}>{favorites.length}</Text>
-            <Text style={styles.statLabel}>♥ ทัวร์ที่บันทึกไว้ →</Text>
-          </Pressable>
-        </View>
+        {membership && <TierCard m={membership} compact onPress={() => router.push('/membership')} />}
 
-        {user ? (
-          <PrimaryButton title="ออกจากระบบ" variant="muted" onPress={signOut} />
-        ) : (
+        {configured && user && (
+          <View style={styles.quick}>
+            <QuickTile icon="user" label="ชวนเพื่อน" onPress={() => router.push('/invite')} />
+            <QuickTile icon="gift" label="บัตรของขวัญ" onPress={() => router.push('/gifts')} />
+            <QuickTile icon="star" label="สิทธิ์สมาชิก" onPress={() => router.push('/membership')} />
+          </View>
+        )}
+
+        {!user && (
           <PrimaryButton
             title={configured ? 'เข้าสู่ระบบ / สมัครสมาชิก' : 'เข้าสู่ระบบ (ยังไม่ได้ตั้งค่า Supabase)'}
-            variant="ink"
+            variant="primary"
             arrow={configured}
             disabled={!configured}
             onPress={() => router.push('/login')}
           />
         )}
 
+        <PushPrompt />
+
+        <Text style={styles.groupTitle}>การเดินทาง</Text>
+        <View style={styles.menu}>
+          <MenuRow
+            icon="suitcase"
+            label="ทริปของฉัน"
+            value={upcoming > 0 ? `กำลังจะไป ${upcoming}` : undefined}
+            onPress={() => router.navigate('/trips')}
+          />
+          {configured && user && (
+            <MenuRow
+              icon="chat"
+              label="แชทกับเอเจนซี"
+              badge={unreadChats}
+              onPress={() => router.push('/chats')}
+            />
+          )}
+          {configured && user && (
+            <MenuRow icon="bell" label="แจ้งเตือน" badge={unread} onPress={() => router.push('/notifications')} />
+          )}
+          <MenuRow
+            icon="heart"
+            label="ทัวร์ที่บันทึกไว้"
+            value={favorites.length > 0 ? `${favorites.length} ทัวร์` : undefined}
+            onPress={() => router.navigate({ pathname: '/explore', params: { saved: '1' } })}
+            last
+          />
+        </View>
+
+        <Text style={styles.groupTitle}>ตั้งค่า</Text>
         <View style={styles.themeCard}>
           <Text style={styles.themeTitle}>ธีมแอป</Text>
           <View style={styles.segment} accessibilityRole="radiogroup">
@@ -103,7 +128,7 @@ export default function ProfileScreen() {
                   accessibilityState={{ checked: active }}
                   onPress={() => setMode(o.id)}
                   style={[styles.segBtn, active && styles.segBtnActive]}>
-                  <Icon name={o.icon} size={18} color={active ? C.selectedFg : C.muted} />
+                  <Icon name={o.icon} size={18} color={active ? C.text : C.muted} />
                   <Text style={[styles.segText, active && styles.segTextActive]}>{o.label}</Text>
                 </Pressable>
               );
@@ -114,35 +139,37 @@ export default function ProfileScreen() {
           </Text>
         </View>
 
-        <PushPrompt />
-
+        <Text style={styles.groupTitle}>อื่น ๆ</Text>
         <View style={styles.menu}>
           {isAdmin && <MenuRow icon="lock" label="หลังบ้าน (ผู้ดูแลแพลตฟอร์ม)" onPress={() => router.push(ADMIN)} />}
           {agency ? (
             <MenuRow icon="lock" label={`หลังบ้านเอเจนซี · ${agency.name}`} onPress={() => router.push(ADMIN)} />
           ) : (
-            <MenuRow icon="compass" label="ขายทัวร์กับ TourDee (สำหรับเอเจนซี)" onPress={() => router.push('/agency-apply')} />
+            <MenuRow icon="compass" label="เปิดร้านเอเจนซีกับ TourDee" onPress={() => router.push('/agency-apply')} />
           )}
-          <MenuRow icon="suitcase" label="ทริปของฉัน" onPress={() => router.navigate('/trips')} />
-          {configured && user && (
-            <MenuRow
-              icon="bell"
-              label="แจ้งเตือน"
-              value={unread > 0 ? `ใหม่ ${unread}` : undefined}
-              onPress={() => router.push('/notifications')}
-            />
-          )}
-          <MenuRow
-            icon="heart"
-            label="ทัวร์ที่บันทึกไว้"
-            value={favorites.length > 0 ? `${favorites.length} ทัวร์` : undefined}
-            onPress={() => router.navigate({ pathname: '/explore', params: { saved: '1' } })}
-          />
-          <MenuRow icon="compass" label="ติดต่อเรา" value="เร็ว ๆ นี้" />
+          <MenuRow icon="phone" label="ติดต่อเรา" value="เร็ว ๆ นี้" />
           <MenuRow icon="pin" label="เวอร์ชันแอป" value={Constants.expoConfig?.version ?? '-'} last />
         </View>
+
+        {user && <PrimaryButton title="ออกจากระบบ" variant="muted" onPress={signOut} />}
       </ScrollView>
     </View>
+  );
+}
+
+function QuickTile(props: { icon: IconName; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const C = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.quickTile, pressed && styles.pressed]}>
+      <Icon name={props.icon} size={22} color={C.text} strokeWidth={2} />
+      <Text style={styles.quickText} numberOfLines={1}>
+        {props.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -150,6 +177,7 @@ function MenuRow(props: {
   icon: IconName;
   label: string;
   value?: string;
+  badge?: number;
   onPress?: () => void;
   last?: boolean;
 }) {
@@ -166,11 +194,12 @@ function MenuRow(props: {
       </View>
       <Text style={styles.rowLabel}>{props.label}</Text>
       {props.value && <Text style={styles.rowValue}>{props.value}</Text>}
-      {props.onPress && (
-        <View style={styles.chevron}>
-          <Icon name="arrowRight" size={16} color={C.onLime} strokeWidth={2.2} />
+      {!!props.badge && props.badge > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{props.badge > 9 ? '9+' : props.badge}</Text>
         </View>
       )}
+      {props.onPress && <Icon name="chevron" size={20} color={C.muted} strokeWidth={2} />}
     </Pressable>
   );
 }
@@ -200,16 +229,13 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 16,
-    borderRadius: 28,
-    backgroundColor: C.elevated,
+    gap: 12,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: C.lime,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: C.elevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -217,30 +243,42 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     fontFamily: Font.displaySemi,
     fontSize: 18,
     lineHeight: 26,
-    color: C.onElevated,
+    color: C.text,
   },
   heroSub: {
     fontFamily: Font.regular,
     fontSize: 13,
     lineHeight: 20,
-    color: C.mutedOnInk,
+    color: C.muted,
   },
-  stats: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  stat: {
+  quick: { flexDirection: 'row', gap: 8 },
+  quickTile: {
     flex: 1,
-    borderRadius: 24,
+    height: 72,
+    borderRadius: 16,
     backgroundColor: C.surface,
-    padding: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
-  statValue: {
-    fontFamily: Font.display,
-    fontSize: 28,
-    lineHeight: 38,
-    color: C.text,
+  quickText: { fontFamily: Font.medium, fontSize: 13, color: C.text },
+  groupTitle: {
+    fontFamily: Font.semi,
+    fontSize: 13,
+    color: C.muted,
+    marginBottom: -8,
+    marginLeft: 4,
   },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    backgroundColor: C.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: Font.bold, fontSize: 12, color: C.bg },
   statLabel: {
     fontFamily: Font.regular,
     fontSize: 13,
@@ -275,7 +313,9 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     gap: 6,
   },
   segBtnActive: {
-    backgroundColor: C.selectedBg,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.text,
   },
   segText: {
     fontFamily: Font.medium,
@@ -284,15 +324,15 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   segTextActive: {
     fontFamily: Font.semi,
-    color: C.selectedFg,
+    color: C.text,
   },
   menu: {
-    borderRadius: 24,
+    borderRadius: 16,
     backgroundColor: C.surface,
     paddingHorizontal: 16,
   },
   row: {
-    minHeight: 60,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -304,7 +344,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   rowIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 12,
     backgroundColor: C.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
@@ -320,14 +360,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     fontSize: 13,
     color: C.muted,
   },
-  chevron: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: C.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
   pressed: {
     opacity: 0.6,
   },

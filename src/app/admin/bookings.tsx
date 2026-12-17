@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AdminScreen, Banner, Card, ChipGroup, SmallButton, StatusPill } from '@/components/admin-ui';
 import { Font } from '@/constants/theme';
@@ -13,6 +13,8 @@ import {
   type AdminTour,
 } from '@/lib/admin-api';
 import { formatBaht, formatShortThaiDate, formatThaiDate } from '@/lib/format';
+import { addonLine, listBookingAddons, type BookingAddon } from '@/lib/addons';
+import { exportManifest, listTravellers, type ManifestRow, type Traveller } from '@/lib/travellers';
 import { useTours } from '@/store/tours';
 import { makeStyles } from '@/theme/theme-provider';
 
@@ -38,6 +40,11 @@ export default function AdminBookings() {
   const [filter, setFilter] = useState<Filter>('all');
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // รายชื่อผู้เดินทาง: โหลดเฉพาะตอนดูทีละรอบ (จำนวนการจองไม่มาก)
+  const byDeparture = !!params.tour && !!params.departure;
+  const [travellers, setTravellers] = useState<Record<string, Traveller[]>>({});
+  const [travError, setTravError] = useState<string | null>(null);
+  const [addonsBy, setAddonsBy] = useState<Record<string, BookingAddon[]>>({});
 
   const load = useCallback(async () => {
     const [b, t] = await Promise.all([
@@ -55,11 +62,23 @@ export default function AdminBookings() {
         setError(b.error ?? t.error);
         if (b.data) setBookings(b.data);
         if (t.data) setTours(t.data);
+        if (b.data && byDeparture) {
+          listTravellers(b.data.map((x) => x.id)).then((res) => {
+            if (cancelled) return;
+            setTravError(res.error);
+            const map: Record<string, Traveller[]> = {};
+            for (const tr of res.data ?? []) (map[tr.booking_id] ??= []).push(tr);
+            setTravellers(map);
+          });
+          listBookingAddons(b.data.map((x) => x.id)).then((map) => {
+            if (!cancelled) setAddonsBy(map);
+          });
+        }
       });
       return () => {
         cancelled = true;
       };
-    }, [load]),
+    }, [load, byDeparture]),
   );
 
   const change = async (id: string, status: 'paid' | 'cancelled') => {
@@ -81,6 +100,40 @@ export default function AdminBookings() {
 
   const active = (bookings ?? []).filter((b) => b.status !== 'cancelled');
   const people = active.reduce((n, b) => n + b.adults + b.children, 0);
+  const named = active.reduce((n, b) => n + (travellers[b.id]?.length ?? 0), 0);
+  const dietaryCount = active.reduce((n, b) => n + (travellers[b.id] ?? []).filter((x) => x.dietary).length, 0);
+
+  // ทุกที่นั่งที่ยังไม่ยกเลิก: คนที่ยังไม่กรอกชื่อจะเป็นแถว "(ยังไม่กรอก)"
+  const manifest: ManifestRow[] = active.flatMap((b) => {
+    const list = travellers[b.id] ?? [];
+    const total = b.adults + b.children;
+    return Array.from({ length: total }, (_, i) => {
+      const tr = list[i];
+      const kind = tr?.kind ?? (i < b.adults ? 'adult' : 'child');
+      return {
+        code: b.code,
+        status: FILTER_LABEL[b.status as Filter] ?? b.status,
+        contactName: b.contact_name,
+        contactPhone: b.contact_phone,
+        seq: i + 1,
+        kind,
+        name: tr?.full_name ?? '(ยังไม่กรอก)',
+        age: tr?.age ?? null,
+        dietary: tr?.dietary ?? '',
+        checkedIn: !!b.checked_in_at,
+        addons: (addonsBy[b.id] ?? []).map(addonLine).join(', '),
+      };
+    });
+  });
+  // รวมบริการเสริมทั้งรอบ เช่น รถรับส่ง 5 ท่าน (ไว้เตรียมรถ/ห้อง)
+  const addonSummary = Object.entries(
+    active.reduce<Record<string, number>>((acc, b) => {
+      for (const a of addonsBy[b.id] ?? []) acc[a.title] = (acc[a.title] ?? 0) + (a.unit === 'person' ? a.qty : 1);
+      return acc;
+    }, {}),
+  );
+  const download = () =>
+    exportManifest(`รายชื่อ-${params.tour}-${params.departure}`, manifest);
 
   return (
     <AdminScreen title="การจอง" subtitle={scoped ?? 'ทุกทัวร์'}>
@@ -103,6 +156,30 @@ export default function AdminBookings() {
         <Text style={styles.muted}>
           ผู้เดินทางที่ยังไม่ยกเลิก {people} ท่าน จาก {active.length} การจอง
         </Text>
+      )}
+
+      {byDeparture && bookings && active.length > 0 && (
+        <Card
+          title="รายชื่อผู้เดินทาง"
+          right={<SmallButton title={Platform.OS === 'web' ? 'ดาวน์โหลด CSV' : 'แชร์รายชื่อ'} variant="lime" onPress={download} />}>
+          {travError ? (
+            <Banner kind="error">{travError}</Banner>
+          ) : (
+            <Text style={named < people ? styles.warn : styles.muted}>
+              กรอกชื่อแล้ว {named}/{people} ท่าน
+              {dietaryCount > 0 ? ` · มีเรื่องอาหาร ${dietaryCount} ท่าน` : ''}
+              {named < people ? ' · ลูกค้าที่ยังไม่กรอกจะเห็นปุ่มเตือนในตั๋ว' : ''}
+            </Text>
+          )}
+          {addonSummary.length > 0 && (
+            <Text style={styles.body}>
+              บริการเสริม: {addonSummary.map(([title, n]) => `${title} ${n}`).join(' · ')}
+            </Text>
+          )}
+          <Text style={styles.muted}>
+            ไฟล์มีชื่อ อายุ อาหาร เลขที่จอง และเบอร์ผู้ติดต่อ ใช้ทำประกันและจัดรถได้ (ข้อมูลส่วนตัวของลูกค้า เก็บให้ปลอดภัย)
+          </Text>
+        </Card>
       )}
 
       {bookings === null && <Text style={styles.muted}>กำลังโหลด…</Text>}
@@ -131,6 +208,18 @@ export default function AdminBookings() {
             {formatShortThaiDate(b.created_at.slice(0, 10))}
             {b.discount_pct ? ` · ดีล -${b.discount_pct}%` : ''}
           </Text>
+          {byDeparture && b.status !== 'cancelled' && (
+            <Text style={styles.body}>
+              {travellers[b.id]?.length
+                ? travellers[b.id]
+                    .map((x) => `${x.full_name}${x.kind === 'child' ? ` (เด็ก ${x.age ?? '-'} ปี)` : ''}${x.dietary ? ` · ${x.dietary}` : ''}`)
+                    .join('\n')
+                : 'ยังไม่ได้กรอกชื่อผู้เดินทาง'}
+            </Text>
+          )}
+          {byDeparture && (addonsBy[b.id]?.length ?? 0) > 0 && (
+            <Text style={styles.muted}>บริการเสริม: {addonsBy[b.id].map(addonLine).join(', ')}</Text>
+          )}
           {b.status === 'cancelled' && b.refund_amount != null && (
             <Text style={styles.body}>
               {b.cancelled_by === 'customer' ? 'ลูกค้ายกเลิกเอง' : 'ยกเลิกโดยหลังบ้าน'} · คืนเงิน {formatBaht(b.refund_amount)}
@@ -187,6 +276,7 @@ const useStyles = makeStyles((C) =>
     phone: { fontFamily: Font.medium, fontSize: 14, color: C.text, textDecorationLine: 'underline' },
     body: { fontFamily: Font.medium, fontSize: 14, lineHeight: 22, color: C.text },
     muted: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted },
+    warn: { fontFamily: Font.medium, fontSize: 13, lineHeight: 20, color: C.warningFg },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   }),
 );

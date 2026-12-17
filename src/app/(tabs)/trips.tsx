@@ -7,6 +7,7 @@ import { useTabBarSpace } from '@/components/app-tabs';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { Scene } from '@/components/scene';
+import { WaitlistList } from '@/components/waitlist-list';
 import { HOME } from '@/constants/routes';
 import { Font, MaxContentWidth, type Palette } from '@/constants/theme';
 import { makeStyles, useColors } from '@/theme/theme-provider';
@@ -31,8 +32,8 @@ export default function TripsScreen() {
   const data = tab === 'upcoming' ? upcoming : history;
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'upcoming', label: `กำลังจะถึง (${upcoming.length})` },
-    { id: 'history', label: `ประวัติ (${history.length})` },
+    { id: 'upcoming', label: `กำลังจะไป (${upcoming.length})` },
+    { id: 'history', label: `ผ่านมาแล้ว (${history.length})` },
   ];
 
   return (
@@ -65,6 +66,7 @@ export default function TripsScreen() {
                 );
               })}
             </View>
+            {tab === 'upcoming' && <WaitlistList />}
           </View>
         }
         ListEmptyComponent={
@@ -106,6 +108,9 @@ function BoardingPass({ booking }: { booking: Booking }) {
   const canReview = user !== null && booking.status === 'ชำระแล้ว' && booking.departure <= todayIso();
   const reviewed = reviewedIds.includes(booking.id);
   const people = booking.adults + booking.children;
+  const today = todayIso();
+  const daysLeft = Math.round((Date.parse(booking.departure) - Date.parse(today)) / 86400000);
+  const showCountdown = booking.status !== 'ยกเลิก' && booking.departure >= today;
 
   return (
     <View style={styles.card}>
@@ -115,6 +120,13 @@ function BoardingPass({ booking }: { booking: Booking }) {
         onPress={() => router.push({ pathname: '/tour/[id]', params: { id: tour.id } })}>
         <View style={styles.cover}>
           <Scene scene={tour.scene} image={tour.image} style={StyleSheet.absoluteFill} />
+          {showCountdown && (
+            <View style={styles.countdown}>
+              <Text style={styles.countdownText}>
+                {daysLeft === 0 ? 'เดินทางวันนี้' : daysLeft === 1 ? 'พรุ่งนี้' : `อีก ${daysLeft} วัน`}
+              </Text>
+            </View>
+          )}
           <View style={[styles.status, { backgroundColor: s.bg }]}>
             <Text style={[styles.statusText, { color: s.fg }]}>{booking.status}</Text>
           </View>
@@ -248,18 +260,18 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     flexDirection: 'row',
     gap: 4,
     padding: 4,
-    borderRadius: 26,
-    backgroundColor: C.surface,
+    borderRadius: 14,
+    backgroundColor: C.track,
   },
   segBtn: {
     flex: 1,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segBtnActive: {
-    backgroundColor: C.selectedBg,
+    backgroundColor: C.surface,
   },
   segText: {
     fontFamily: Font.medium,
@@ -268,7 +280,22 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   segTextActive: {
     fontFamily: Font.semi,
-    color: C.selectedFg,
+    color: C.text,
+  },
+  countdown: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: C.lime,
+    justifyContent: 'center',
+  },
+  countdownText: {
+    fontFamily: Font.bold,
+    fontSize: 12,
+    color: C.onLime,
   },
   muted: {
     fontFamily: Font.regular,

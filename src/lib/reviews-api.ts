@@ -36,6 +36,8 @@ export type PublicAgency = {
   /** เลขใบอนุญาตนำเที่ยว (null = ไม่แสดง เช่น TourDee Official) */
   license_no: string | null;
   cancel_policy: CancelPolicy;
+  /** โลโก้ที่อัปโหลด (20261213030000) */
+  logo_url?: string | null;
 };
 
 type R<T> = { data: T; error: null } | { data: null; error: string };

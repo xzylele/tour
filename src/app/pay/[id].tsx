@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
-import { AdminScreen, Banner, Card, ChipGroup, FormField, SmallButton } from '@/components/admin-ui';
+import { AdminScreen, Banner, Card, FormField, SmallButton } from '@/components/admin-ui';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { PushPrompt } from '@/components/push-prompt';
+import { StepBar } from '@/components/step-bar';
 import { useNow } from '@/hooks/use-now';
 import { Font } from '@/constants/theme';
 import { formatBaht, formatThaiDate } from '@/lib/format';
@@ -19,6 +20,10 @@ import { makeStyles, useColors } from '@/theme/theme-provider';
 
 const METHODS = ['promptpay', 'card'] as const satisfies readonly PaymentMethod[];
 const METHOD_LABEL: Record<PaymentMethod, string> = { promptpay: 'พร้อมเพย์ (QR)', card: 'บัตรเครดิต/เดบิต' };
+const METHOD_HINT: Record<PaymentMethod, string> = {
+  promptpay: 'สแกนจ่ายจากแอปธนาคาร ได้ตั๋วทันที',
+  card: 'Visa, Mastercard, JCB',
+};
 
 export default function PayScreen() {
   const styles = useStyles();
@@ -50,6 +55,7 @@ export default function PayScreen() {
   if (booking.status === 'ชำระแล้ว') {
     return (
       <AdminScreen title="ชำระเงินสำเร็จ" backTo="/trips">
+        <StepBar current={2} />
         <View style={styles.success}>
           <View style={styles.successIcon}>
             <Icon name="check" size={34} color={C.onLime} strokeWidth={2.6} />
@@ -59,7 +65,13 @@ export default function PayScreen() {
             {tour.title}
             {'\n'}ออกเดินทาง {formatThaiDate(booking.departure)} · เลขที่จอง {booking.code}
           </Text>
-          <PrimaryButton title="ดูทริปของฉัน" variant="ink" arrow onPress={() => router.navigate('/trips')} />
+          <PrimaryButton
+            title="เปิดตั๋ว"
+            variant="ink"
+            arrow
+            onPress={() => router.replace({ pathname: '/ticket/[id]', params: { id: booking.id } })}
+          />
+          <PrimaryButton title="ดูทริปของฉัน" variant="muted" onPress={() => router.navigate('/trips')} />
         </View>
         <PushPrompt compact />
       </AdminScreen>
@@ -84,10 +96,14 @@ export default function PayScreen() {
     );
   }
 
+  // เครดิตจ่ายไปแล้วตอนจอง: ชำระเงินจริงเฉพาะส่วนที่เหลือ (0 = จ่ายด้วยเครดิตทั้งหมด)
+  const credit = booking.creditUsed ?? 0;
+  const cash = booking.total - credit;
+
   const cardDigits = card.number.replace(/\D/g, '');
   const cardOk =
     cardDigits.length >= 15 && /^\d{2}\/\d{2}$/.test(card.expiry.trim()) && /^\d{3,4}$/.test(card.cvc.trim());
-  const canPay = method === 'promptpay' || cardOk;
+  const canPay = cash === 0 || method === 'promptpay' || cardOk;
 
   const pay = async (simulateFail = false) => {
     setBusy(true);
@@ -103,6 +119,7 @@ export default function PayScreen() {
     // 'paid' / 'already_paid': สถานะการจองอัปเดตแล้ว หน้าจะแสดงหน้าสำเร็จเอง
   };
 
+
   return (
     <AdminScreen
       title="ชำระเงิน"
@@ -110,35 +127,70 @@ export default function PayScreen() {
       backTo="/trips"
       footer={
         <PrimaryButton
-          title={busy ? 'กำลังชำระเงิน…' : `ชำระ ${formatBaht(booking.total)}`}
+          title={busy ? 'กำลังชำระเงิน…' : cash === 0 ? 'ยืนยันการจอง (จ่ายด้วยเครดิตทั้งหมด)' : `ชำระ ${formatBaht(cash)}`}
+          variant="primary"
           arrow
-          height={52}
+          height={56}
           disabled={busy || !canPay}
           onPress={() => pay(false)}
         />
       }>
-      <Banner kind="warn">โหมดจำลอง: ไม่มีการตัดเงินจริง ไม่ต้องกรอกข้อมูลบัตรจริง</Banner>
+      <StepBar current={1} />
 
-      <Card>
-        <Text style={styles.title}>{tour.title}</Text>
-        <Text style={styles.muted}>
-          ออกเดินทาง {formatThaiDate(booking.departure)} · ผู้ใหญ่ {booking.adults} · เด็ก {booking.children}
+      <View style={styles.amountCard}>
+        <Text style={styles.amountLabel}>ยอดที่ต้องจ่าย</Text>
+        <Text style={styles.amount}>{formatBaht(cash)}</Text>
+        <View style={styles.amountDivider} />
+        <Text style={styles.amountTitle} numberOfLines={2}>
+          {tour.title}
         </Text>
-        <View style={styles.totalRow}>
-          <Text style={styles.muted}>ยอดชำระ</Text>
-          <Text style={styles.total}>{formatBaht(booking.total)}</Text>
-        </View>
-        {left !== null && (
-          <Text style={[styles.timer, left < 5 * 60 * 1000 && styles.timerUrgent]}>
-            ชำระภายใน {formatLeft(left)} ไม่งั้นการจองจะถูกยกเลิกอัตโนมัติ
+        <Text style={styles.amountLabel}>
+          {formatThaiDate(booking.departure)} · ผู้ใหญ่ {booking.adults}
+          {booking.children > 0 ? ` · เด็ก ${booking.children}` : ''}
+        </Text>
+        {credit > 0 && (
+          <Text style={styles.amountLabel}>
+            ยอดเต็ม {formatBaht(booking.total)} · ใช้เครดิต −{formatBaht(credit)}
           </Text>
         )}
-      </Card>
+      </View>
 
-      <ChipGroup options={METHODS} value={method} onChange={setMethod} label={(m) => METHOD_LABEL[m]} />
+      {left !== null && (
+        <View style={[styles.timerBox, left < 5 * 60 * 1000 && styles.timerBoxUrgent]}>
+          <Icon name="clock" size={18} color={left < 5 * 60 * 1000 ? C.danger : C.warningFg} />
+          <Text style={[styles.timer, styles.flex, left < 5 * 60 * 1000 && styles.timerUrgent]}>
+            กันที่นั่งไว้ให้แล้ว · จ่ายภายใน {formatLeft(left)}
+          </Text>
+        </View>
+      )}
+
+      <Banner kind="warn">โหมดจำลอง: ไม่มีการตัดเงินจริง ไม่ต้องกรอกข้อมูลบัตรจริง</Banner>
+
+      {cash > 0 && (
+        <View style={styles.methods} accessibilityRole="radiogroup">
+          <Text style={styles.title}>เลือกวิธีจ่าย</Text>
+          {METHODS.map((m) => {
+            const on = m === method;
+            return (
+              <Pressable
+                key={m}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => setMethod(m)}
+                style={[styles.method, on && styles.methodOn]}>
+                <View style={[styles.radio, on && styles.radioOn]} />
+                <View style={styles.flex}>
+                  <Text style={styles.methodLabel}>{METHOD_LABEL[m]}</Text>
+                  <Text style={styles.muted}>{METHOD_HINT[m]}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       {error && <Banner kind="error">{error}</Banner>}
 
-      {method === 'promptpay' ? (
+      {cash === 0 ? null : method === 'promptpay' ? (
         <Card title="สแกนจ่ายด้วยแอปธนาคาร">
           <View style={styles.qrWrap}>
             <MockQr seed={booking.code} />
@@ -260,8 +312,39 @@ const useStyles = makeStyles((C) =>
     title: { fontFamily: Font.displaySemi, fontSize: 17, lineHeight: 26, color: C.text },
     muted: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted },
     center: { fontFamily: Font.regular, fontSize: 13, lineHeight: 21, color: C.muted, textAlign: 'center' },
-    totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 },
-    total: { fontFamily: Font.display, fontSize: 26, lineHeight: 36, color: C.text },
+    flex: { flex: 1, minWidth: 0 },
+    amountCard: { borderRadius: 20, padding: 18, gap: 4, backgroundColor: C.elevated },
+    amountLabel: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.mutedOnInk },
+    amount: { fontFamily: Font.display, fontSize: 34, lineHeight: 46, color: C.lime },
+    amountDivider: { height: StyleSheet.hairlineWidth, backgroundColor: C.mutedOnInk, opacity: 0.4, marginVertical: 8 },
+    amountTitle: { fontFamily: Font.semi, fontSize: 15, lineHeight: 22, color: C.onElevated },
+    timerBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 14,
+      backgroundColor: C.warningBg,
+    },
+    timerBoxUrgent: { backgroundColor: C.cancelBg },
+    methods: { gap: 8 },
+    method: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: 'transparent',
+      backgroundColor: C.surface,
+    },
+    methodOn: { borderColor: C.text },
+    methodLabel: { fontFamily: Font.semi, fontSize: 15, lineHeight: 22, color: C.text },
+    radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.dotted },
+    radioOn: { borderWidth: 7, borderColor: C.text },
     timer: { fontFamily: Font.medium, fontSize: 13, lineHeight: 20, color: C.warningFg },
     timerUrgent: { color: C.danger },
     qrWrap: { alignItems: 'center', padding: 12, borderRadius: 20, backgroundColor: '#FFFFFF', alignSelf: 'center' },

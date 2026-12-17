@@ -125,7 +125,9 @@ export default function AgencyPage() {
         </View>
 
         <View style={styles.profile}>
-          {id && name ? <AgencyAvatar id={id} name={name} size={72} /> : null}
+          {id && name ? (
+            <AgencyAvatar id={id} name={name} size={72} logoUrl={agency?.logo_url ?? agencyTours[0]?.agency?.logo} />
+          ) : null}
           <View style={styles.flex}>
             <Text style={styles.h1} accessibilityRole="header">
               {name ?? 'กำลังโหลด…'}

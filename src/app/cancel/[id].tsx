@@ -65,13 +65,26 @@ export default function CancelBookingScreen() {
     );
   }
 
+  // คืนเครดิตก่อน แล้วค่อยคืนเงิน (ตามฐานข้อมูล: credit_returned)
+  const creditUsed = booking.creditUsed ?? 0;
+  const split = (refund: number) => {
+    const credit = Math.min(refund, creditUsed);
+    return { credit, cash: refund - credit };
+  };
+  const refundText = (refund: number) => {
+    const s = split(refund);
+    return s.credit > 0
+      ? `เงิน ${formatBaht(s.cash)} + เครดิต ${formatBaht(s.credit)}`
+      : `เงิน ${formatBaht(s.cash)}`;
+  };
+
   if (state.kind === 'done') {
     const q = state.quote;
     return (
       <AdminScreen title="ยกเลิกแล้ว" subtitle={`เลขที่จอง ${booking.code}`} backTo="/trips">
         <Banner kind="ok">
           {q.refundAmount > 0
-            ? `ยกเลิกเรียบร้อย คืนเงิน ${formatBaht(q.refundAmount)} ไปยังช่องทางที่ชำระ (ระบบจำลอง ไม่มีการโอนเงินจริง)`
+            ? `ยกเลิกเรียบร้อย คืน${refundText(q.refundAmount)} (เงินคืนไปยังช่องทางที่ชำระ เครดิตคืนเข้ากระเป๋า · ระบบจำลอง ไม่มีการโอนเงินจริง)`
             : 'ยกเลิกเรียบร้อย การจองนี้ไม่ได้รับเงินคืนตามนโยบายของเอเจนซี'}
         </Banner>
         <PrimaryButton title="กลับไปทริปของฉัน" variant="ink" onPress={() => router.navigate('/trips')} />
@@ -87,6 +100,7 @@ export default function CancelBookingScreen() {
         <Row label="วันเดินทาง" value={formatThaiDate(booking.departure)} />
         <Row label="ผู้เดินทาง" value={`${booking.adults + booking.children} ท่าน`} />
         <Row label="ยอดที่ชำระ" value={formatBaht(booking.total)} />
+        {creditUsed > 0 ? <Row label="จ่ายด้วยเครดิต" value={formatBaht(creditUsed)} /> : null}
       </Card>
 
       {state.kind === 'loading' && <Text style={styles.muted}>กำลังคำนวณยอดคืนเงิน…</Text>}
@@ -105,6 +119,7 @@ export default function CancelBookingScreen() {
           <View style={styles.result}>
             <Text style={styles.muted}>เหลือเวลาอีก {q.days} วันก่อนเดินทาง ได้รับเงินคืน {q.refundPct}%</Text>
             <Text style={styles.big}>{formatBaht(q.refundAmount)}</Text>
+            {creditUsed > 0 && q.refundAmount > 0 && <Text style={styles.muted}>คืนเป็น{refundText(q.refundAmount)}</Text>}
             {q.refundAmount < q.total && (
               <Text style={styles.muted}>ไม่คืน {formatBaht(q.total - q.refundAmount)} (ค่ายกเลิกตามนโยบาย)</Text>
             )}

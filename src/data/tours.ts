@@ -2,6 +2,7 @@ import type { ImageSource } from 'expo-image';
 
 import { AGENCIES, agencyRef } from '@/data/agencies';
 import { EXTRA_TOURS } from '@/data/extra-tours';
+import { TOUR_COORDS, type LatLng } from '@/data/tour-coords';
 import { LOCAL_TOUR_IMAGES } from '@/data/tour-images';
 
 // ข้อมูลทัวร์ตัวอย่าง: ใช้เมื่อยังไม่ได้ตั้งค่า Supabase หรือโหลดจากเซิร์ฟเวอร์ไม่ได้
@@ -38,8 +39,12 @@ export type Tour = {
   image?: ImageSource;
   /** ลิงก์รูปภาพทัวร์สำหรับซิงก์กับ Supabase */
   imageUrl?: string;
+  /** พิกัดสำหรับหน้าแผนที่ (ไม่มี = ไม่แสดงบนแผนที่) */
+  coords?: LatLng;
+  /** รูปเพิ่มเติม (URL) ไม่รวมรูปหลัก */
+  gallery?: string[];
   /** เอเจนซีผู้จัดทัวร์ (มาจาก Supabase) */
-  agency?: { id: string; name: string };
+  agency?: { id: string; name: string; logo?: string | null };
   /** สนามบินปลายทาง สำหรับบัตรแบบบอร์ดดิ้งพาสในหน้า "ทริปของฉัน" */
   airport: { code: string; city: string };
   days: number;
@@ -426,7 +431,7 @@ const CORE_TOURS: Tour[] = [
   },
 ];
 
-export const TOURS: Tour[] = [...CORE_TOURS, ...EXTRA_TOURS];
+export const TOURS: Tour[] = [...CORE_TOURS, ...EXTRA_TOURS].map((t) => ({ ...t, coords: t.coords ?? TOUR_COORDS[t.id] }));
 
 export function getTour(id: string | undefined): Tour | undefined {
   return TOURS.find((t) => t.id === id);

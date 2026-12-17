@@ -9,6 +9,7 @@ import type { Tour } from "@/data/tours";
 import { bestDeal, dealPct, discounted } from "@/lib/deals";
 import { formatBaht, formatDuration, formatShortThaiDate } from "@/lib/format";
 import { useBookings } from "@/store/bookings";
+import { useCompare } from "@/store/compare";
 import { makeStyles, useColors } from "@/theme/theme-provider";
 
 /** แถวทัวร์ในผลการค้นหา: รูปซ้าย ข้อมูลขวา */
@@ -27,6 +28,9 @@ export function TourListItem({
   const deal = bestDeal(tour);
   const { favorites, toggleFavorite } = useBookings();
   const saved = favorites.includes(tour.id);
+  const compare = useCompare();
+  const inCompare = compare.has(tour.id);
+  const compareOff = !inCompare && compare.full;
   // ราคาของรอบที่แสดง (ถ้ารอบนั้นมีดีล) ไม่งั้นใช้ดีลที่ดีที่สุดของทัวร์
   const shownPct =
     nextDeparture && dealPct(tour, nextDeparture) > 0
@@ -101,6 +105,20 @@ export function TourListItem({
           strokeWidth={2}
         />
       </Pressable>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`เปรียบเทียบ ${tour.title}`}
+        accessibilityState={{ checked: inCompare, disabled: compareOff }}
+        disabled={compareOff}
+        onPress={() => compare.toggle(tour.id)}
+        hitSlop={4}
+        style={[styles.compare, compareOff && styles.dim]}
+      >
+        <View style={[styles.box, inCompare && styles.boxOn]}>
+          {inCompare && <Icon name="check" size={12} color={C.selectedFg} strokeWidth={3} />}
+        </View>
+        <Text style={styles.compareText}>เทียบ</Text>
+      </Pressable>
     </View>
   );
 }
@@ -111,11 +129,33 @@ const useStyles = makeStyles((C) =>
       flexDirection: "row",
       gap: 12,
       padding: 10,
-      borderRadius: 24,
+      borderRadius: 16,
       backgroundColor: C.surface,
     },
     pressed: { opacity: 0.8 },
-    thumb: { width: 112, height: 132, borderRadius: 18 },
+    thumb: { width: 112, height: 132, borderRadius: 12 },
+    compare: {
+      position: "absolute",
+      right: 6,
+      bottom: 6,
+      height: 40,
+      paddingHorizontal: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    dim: { opacity: 0.4 },
+    box: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: C.dotted,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    boxOn: { backgroundColor: C.selectedBg, borderColor: C.selectedBg },
+    compareText: { fontFamily: Font.medium, fontSize: 13, color: C.body },
     info: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 2 },
     meta: {
       fontFamily: Font.medium,
