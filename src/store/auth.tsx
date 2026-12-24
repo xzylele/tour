@@ -1,4 +1,4 @@
-import type { Session, User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import { unregisterPush } from '@/lib/notifications';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
@@ -37,6 +37,8 @@ type AuthContextValue = {
   configured: boolean;
   /** กำลังโหลด session ที่บันทึกไว้ */
   loading: boolean;
+  /** มี session เก็บอยู่ แต่ต่ออายุไม่ได้เพราะไม่มีเน็ต (user เป็น null ทั้งที่ยังไม่ได้ออกจากระบบ) */
+  offline: boolean;
   session: Session | null;
   user: User | null;
   /** อยู่ในตาราง admins (เข้าหน้าหลังบ้านได้) */
@@ -75,14 +77,20 @@ function thaiError(message: string): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(supabaseConfigured);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     if (!supabaseConfigured) return;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       setSession(data.session);
+      setOffline(error !== null && isAuthRetryableFetchError(error));
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      // INITIAL_SESSION ที่เป็น null อาจแปลว่าไม่มีเน็ต ให้ getSession ด้านบนเป็นคนตัดสิน
+      if (next || event === 'SIGNED_OUT') setOffline(false);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -153,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         configured: supabaseConfigured,
         loading,
+        offline,
         session,
         user: session?.user ?? null,
         isAdmin,

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AdminScreen, Banner } from '@/components/admin-ui';
 import { Icon } from '@/components/icon';
+import { OfflineBanner } from '@/components/offline-banner';
 import { PassportStamp } from '@/components/passport-stamp';
 import { PrimaryButton } from '@/components/primary-button';
 import { TourMap } from '@/components/tour-map';
@@ -91,6 +92,8 @@ export default function PassportScreen() {
           <PrimaryButton title="หาทริปแรก" variant="primary" arrow onPress={() => router.navigate('/explore')} />
         )
       }>
+      <OfflineBanner note="แสตมป์และเหรียญอาจแสดงไม่ครบจนกว่าจะเชื่อมต่อได้" />
+
       {/* การ์ดนี้ถูกจับภาพไปแชร์: ห้ามใส่ชื่อ อีเมล หรือเลขที่จอง */}
       <View ref={card} collapsable={false} style={styles.passport}>
         <Text style={styles.brand}>TOURDEE PASSPORT</Text>

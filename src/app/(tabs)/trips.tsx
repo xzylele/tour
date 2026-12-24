@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarSpace } from '@/components/app-tabs';
 import { Icon } from '@/components/icon';
+import { OfflineBanner } from '@/components/offline-banner';
 import { PrimaryButton } from '@/components/primary-button';
 import { Scene } from '@/components/scene';
 import { WaitlistList } from '@/components/waitlist-list';
@@ -66,6 +67,7 @@ export default function TripsScreen() {
                 );
               })}
             </View>
+            <OfflineBanner note="แสดงเฉพาะตั๋วที่ชำระแล้วซึ่งเก็บไว้ในเครื่อง" />
             {tab === 'upcoming' && <WaitlistList />}
           </View>
         }
@@ -97,10 +99,10 @@ const statusColors = (C: Palette): Record<BookingStatus, { bg: string; fg: strin
 function BoardingPass({ booking }: { booking: Booking }) {
   const styles = useStyles();
   const C = useColors();
-  const { cancelBooking, reviewedIds } = useBookings();
+  const { cancelBooking, reviewedIds, getTicketTour } = useBookings();
   const { user } = useAuth();
-  const { getTour, refresh: refreshTours } = useTours();
-  const tour = getTour(booking.tourId);
+  const { refresh: refreshTours } = useTours();
+  const tour = getTicketTour(booking.tourId);
   if (!tour) return null;
 
   const s = statusColors(C)[booking.status];

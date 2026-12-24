@@ -1,11 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import type { Tour } from '@/data/tours';
 import { MOCK_BOOKINGS, MOCK_FAVORITES } from '@/data/mock-bookings';
 import { daysUntil, refundPct, type CancelPolicy } from '@/lib/refunds';
 import { todayIso } from '@/lib/format';
 import { promoError } from '@/lib/promo-api';
 import { supabase } from '@/lib/supabase';
+import {
+  buildCache,
+  clearTicketCache,
+  readTicketCache,
+  worthSaving,
+  writeTicketCache,
+  type TicketCache,
+} from '@/lib/ticket-cache';
+import { loadDepartureInfo, type DepartureInfo } from '@/lib/ticket-info';
 import { useAuth } from '@/store/auth';
+import { useTours } from '@/store/tours';
 
 // การจองและทัวร์ที่บันทึกไว้
 // - เข้าสู่ระบบแล้ว: อ่าน/เขียนที่ Supabase (ตาราง bookings, favorites)
@@ -102,6 +113,13 @@ type BookingsContextValue = {
   markReviewed: (bookingId: string) => void;
   /** โหลดการจองจากเซิร์ฟเวอร์ใหม่ */
   reload: () => Promise<void>;
+  /** เวลาที่บันทึกตั๋วไว้ (ms) เมื่อกำลังแสดงตั๋วจากในเครื่องเพราะเชื่อมต่อไม่ได้, null = ข้อมูลจากเซิร์ฟเวอร์ */
+  offlineSince: number | null;
+  /** ทัวร์ของการจอง: ใช้ข้อมูลที่เก็บไว้กับตั๋วเมื่อโหลดจากเซิร์ฟเวอร์ไม่ได้ */
+  getTicketTour: (tourId: string | undefined) => Tour | undefined;
+  /** จุดนัดพบ/ไกด์ที่เก็บไว้กับตั๋ว */
+  getSavedInfo: (bookingId: string | undefined) => DepartureInfo | null;
+  saveInfo: (bookingId: string, info: DepartureInfo) => void;
   favorites: string[];
   toggleFavorite: (tourId: string) => void;
 };
@@ -241,7 +259,8 @@ function cancelError(message: string): string {
 }
 
 export function BookingsProvider({ children }: { children: ReactNode }) {
-  const { configured, user } = useAuth();
+  const { configured, user, loading: authLoading, offline: authOffline } = useAuth();
+  const { tours, source, getTour, refresh: refreshTours } = useTours();
   const userId = user?.id ?? null;
   const online = configured && userId !== null;
 
@@ -249,6 +268,9 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState<string[]>(() => (configured ? [] : MOCK_FAVORITES));
   const [syncing, setSyncing] = useState(false);
   const [reviewedIds, setReviewedIds] = useState<string[]>([]);
+  /** โหลดการจองของผู้ใช้นี้จากเซิร์ฟเวอร์ได้แล้ว */
+  const [loaded, setLoaded] = useState(false);
+  const [cache, setCache] = useState<TicketCache | null>(null);
 
   // โหลดข้อมูลของผู้ใช้เมื่อเข้าสู่ระบบ / ล้างเมื่อออกจากระบบ
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -256,6 +278,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     // เปลี่ยนผู้ใช้: ล้างการจองของคนก่อนทันที (ทัวร์ที่กดหัวใจตอนยังไม่ล็อกอินเก็บไว้ไปรวม)
     setLoadedFor(userId);
     setBookings([]);
+    setLoaded(false);
     setReviewedIds([]);
     if (userId === null) setFavorites([]);
     else setSyncing(true);
@@ -273,7 +296,10 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       ]);
       if (cancelled) return;
 
-      if (b) setBookings(b);
+      if (b) {
+        setBookings(b);
+        setLoaded(true);
+      }
       setReviewedIds(r);
       if (!f.error) {
         const remote = f.data.map((r) => r.tour_id as string);
@@ -296,6 +322,80 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [configured, userId]);
+
+  // ---- ตั๋วออฟไลน์ ----
+  // ไม่มี session จริง ๆ (ออกจากระบบ / หมดอายุ) ต้องลบตั๋วในเครื่อง แต่ถ้าแค่ไม่มีเน็ตให้เก็บไว้
+  const signedOut = configured && userId === null && !authLoading && !authOffline;
+  if (signedOut && cache) setCache(null);
+
+  useEffect(() => {
+    if (!configured) return;
+    readTicketCache().then((c) => setCache((prev) => prev ?? c));
+  }, [configured]);
+  useEffect(() => {
+    if (signedOut) clearTicketCache();
+  }, [signedOut]);
+  useEffect(() => {
+    if (cache) writeTicketCache(cache);
+  }, [cache]);
+
+  // เก็บตั๋วใหม่เมื่อการจองที่ชำระแล้วหรือทัวร์เปลี่ยน (เทียบเป็นข้อความ เพราะหน้าตั๋วโหลดซ้ำทุก 10 วินาที)
+  const today = todayIso();
+  const toSave = configured && loaded ? JSON.stringify(bookings.filter((b) => worthSaving(b, today))) : null;
+  useEffect(() => {
+    if (userId === null || toSave === null || source !== 'remote') return;
+    let cancelled = false;
+    const list = JSON.parse(toSave) as Booking[];
+    Promise.all(list.map((b) => loadDepartureInfo(b.tourId, b.departure))).then((infos) => {
+      if (cancelled) return;
+      const rows = list.map((booking, i) => ({
+        booking,
+        tour: tours.find((t) => t.id === booking.tourId),
+        info: infos[i],
+      }));
+      setCache((prev) => buildCache(userId, rows, prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, toSave, source, tours]);
+
+  const saved = configured && !loaded && cache && (userId === null ? !signedOut : cache.userId === userId) ? cache : null;
+  const visible = saved
+    ? [...bookings, ...saved.tickets.map((t) => t.booking).filter((t) => !bookings.some((b) => b.id === t.id))]
+    : bookings;
+  const offlineSince = saved && !syncing && !authLoading ? saved.savedAt : null;
+
+  // กลับมามีเน็ต: ลองโหลดใหม่ทุก 20 วินาที (กรณี session หมดอายุ ไลบรารีต่ออายุเองแล้ว userId จะเปลี่ยน)
+  const retry = online && !loaded && !syncing;
+  useEffect(() => {
+    if (!retry || userId === null) return;
+    const t = setInterval(async () => {
+      const b = await fetchMyBookings(userId);
+      if (!b) return;
+      setBookings(b);
+      setLoaded(true);
+    }, 20_000);
+    return () => clearInterval(t);
+  }, [retry, userId]);
+  useEffect(() => {
+    // การจองโหลดได้แล้วแต่ทัวร์ยังเป็นข้อมูลตัวอย่าง (โหลดพลาดตอนเปิดแอป)
+    if (loaded && source === 'local') refreshTours();
+  }, [loaded, source, refreshTours]);
+
+  const cachedTickets = cache && (userId === null || cache.userId === userId) ? cache.tickets : [];
+  const getTicketTour = (tourId: string | undefined) => {
+    const kept = cachedTickets.find((t) => t.tour?.id === tourId)?.tour ?? undefined;
+    return source === 'remote' ? (getTour(tourId) ?? kept) : (kept ?? getTour(tourId));
+  };
+  const getSavedInfo = (bookingId: string | undefined) =>
+    cachedTickets.find((t) => t.booking.id === bookingId)?.info ?? null;
+  const saveInfo = (bookingId: string, info: DepartureInfo) =>
+    setCache((prev) =>
+      prev && prev.userId === userId && prev.tickets.some((t) => t.booking.id === bookingId)
+        ? { ...prev, tickets: prev.tickets.map((t) => (t.booking.id === bookingId ? { ...t, info } : t)) }
+        : prev,
+    );
 
   const addBooking = async ({ addons, useCredit, ...input }: NewBooking & BookingExtras): Promise<Result<Booking>> => {
     if (!configured) {
@@ -382,7 +482,9 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
   const reload = async () => {
     if (!online || userId === null) return;
     const b = await fetchMyBookings(userId);
-    if (b) setBookings(b);
+    if (!b) return;
+    setBookings(b);
+    setLoaded(true);
   };
 
   const payBooking = async (
@@ -428,7 +530,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       value={{
         requiresLogin: configured && !online,
         syncing,
-        bookings,
+        bookings: visible,
         addBooking,
         cancelBooking,
         cancelPaidBooking,
@@ -436,6 +538,10 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
         reviewedIds,
         markReviewed,
         reload,
+        offlineSince,
+        getTicketTour,
+        getSavedInfo,
+        saveInfo,
         favorites,
         toggleFavorite,
       }}>

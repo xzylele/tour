@@ -4,6 +4,7 @@ import { Linking, Pressable, Share, StyleSheet, Text, View, useWindowDimensions 
 
 import { AdminScreen, Banner } from '@/components/admin-ui';
 import { Icon, type IconName } from '@/components/icon';
+import { OfflineBanner } from '@/components/offline-banner';
 import { PrimaryButton } from '@/components/primary-button';
 import { QrCode } from '@/components/qr-code';
 import { Font } from '@/constants/theme';
@@ -11,7 +12,7 @@ import { formatBaht, formatDuration, formatThaiDate, todayIso } from '@/lib/form
 import { daysUntil, policyLines, POLICY_LABEL, refundPct, type CancelPolicy } from '@/lib/refunds';
 import { getPublicAgency } from '@/lib/reviews-api';
 import { supabaseConfigured } from '@/lib/supabase';
-import { calendarUrl, getDepartureInfo, getWeather, type DepartureInfo, type Weather } from '@/lib/ticket-info';
+import { calendarUrl, loadDepartureInfo, getWeather, type DepartureInfo, type Weather } from '@/lib/ticket-info';
 import { useBookingAddons } from '@/hooks/use-booking-addons';
 import { useTravellers } from '@/hooks/use-travellers';
 import { addonLine } from '@/lib/addons';
@@ -28,16 +29,17 @@ export default function TicketScreen() {
   const styles = useStyles();
   const C = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bookings, reload } = useBookings();
+  const { bookings, reload, getTicketTour, getSavedInfo, saveInfo } = useBookings();
   const { getTour } = useTours();
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [policy, setPolicy] = useState<CancelPolicy | null>(null);
-  const [info, setInfo] = useState<DepartureInfo | null>(null);
+  const [liveInfo, setLiveInfo] = useState<DepartureInfo | null>(null);
   const [weather, setWeather] = useState<Weather | null>(null);
 
   const booking = bookings.find((b) => b.id === id);
-  const tour = getTour(booking?.tourId);
+  const tour = getTicketTour(booking?.tourId);
+  const info = liveInfo ?? getSavedInfo(booking?.id);
   const agencyId = tour?.agency?.id;
   const today = todayIso();
   const waiting = booking?.status === 'ชำระแล้ว' && !booking.checkedInAt && booking.departure === today;
@@ -69,12 +71,15 @@ export default function TicketScreen() {
   useEffect(() => {
     if (!tourId || !departure) return;
     let cancelled = false;
-    getDepartureInfo(tourId, departure).then((i) => {
-      if (!cancelled) setInfo(i);
+    loadDepartureInfo(tourId, departure).then((i) => {
+      if (cancelled || !i) return;
+      setLiveInfo(i);
+      if (id) saveInfo(id, i);
     });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourId, departure, status]);
 
   // อากาศ: เฉพาะช่วง 7 วันก่อนเดินทางถึงวันเดินทาง (พยากรณ์ไกลกว่านี้ไม่แม่น)
@@ -170,7 +175,16 @@ export default function TicketScreen() {
         ]
       : []),
     ...(!cancelled && days >= 0 ? [{ icon: 'calendar' as const, label: 'ลงปฏิทิน', onPress: addToCalendar }] : []),
-    { icon: 'compass', label: 'โปรแกรมทัวร์', onPress: () => router.push({ pathname: '/tour/[id]', params: { id: tour.id } }) },
+    // ทัวร์ที่มีแต่ในตั๋ว (ออฟไลน์ / เลิกเผยแพร่) เปิดหน้าทัวร์ไม่ได้
+    ...(getTour(tour.id)
+      ? [
+          {
+            icon: 'compass' as const,
+            label: 'โปรแกรมทัวร์',
+            onPress: () => router.push({ pathname: '/tour/[id]', params: { id: tour.id } }),
+          },
+        ]
+      : []),
     ...(tour.agency && supabaseConfigured
       ? [
           {
@@ -209,6 +223,7 @@ export default function TicketScreen() {
 
   return (
     <AdminScreen title="ตั๋วเดินทาง" backTo="/trips">
+      <OfflineBanner note="ยื่น QR นี้หรือบอกเลขที่จองกับไกด์ได้ตามปกติ" />
       {!paid && (
         <Banner kind="error">
           {cancelled

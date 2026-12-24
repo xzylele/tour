@@ -25,8 +25,13 @@ export function infoError(message: string): string {
   return 'บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
 }
 
-/** จุดนัดพบ + ไกด์ของรอบ (ไกด์เห็นเฉพาะเอเจนซี ผู้ดูแล และลูกค้าที่ชำระแล้ว) ยังไม่ได้รัน migration = ค่าว่าง */
+/** จุดนัดพบ + ไกด์ของรอบ (ไกด์เห็นเฉพาะเอเจนซี ผู้ดูแล และลูกค้าที่ชำระแล้ว) โหลดไม่ได้หรือยังไม่ได้รัน migration = ค่าว่าง */
 export async function getDepartureInfo(tourId: string, departure: string): Promise<DepartureInfo> {
+  return (await loadDepartureInfo(tourId, departure)) ?? EMPTY;
+}
+
+/** เหมือน getDepartureInfo แต่คืน null เมื่อโหลดไม่ครบ (จะได้ไม่เอาค่าว่างไปทับข้อมูลที่เก็บไว้ในเครื่อง) */
+export async function loadDepartureInfo(tourId: string, departure: string): Promise<DepartureInfo | null> {
   if (!supabaseConfigured) return EMPTY;
   const [dep, guide] = await Promise.all([
     supabase
@@ -42,8 +47,9 @@ export async function getDepartureInfo(tourId: string, departure: string): Promi
       .eq('departure', departure)
       .maybeSingle(),
   ]);
-  const d = dep.error ? null : (dep.data as { meet_time: string | null; meet_point: string | null } | null);
-  const g = guide.error ? null : (guide.data as { guide_name: string; guide_phone: string | null } | null);
+  if (dep.error || guide.error) return null;
+  const d = dep.data as { meet_time: string | null; meet_point: string | null } | null;
+  const g = guide.data as { guide_name: string; guide_phone: string | null } | null;
   return {
     meetTime: d?.meet_time ? d.meet_time.slice(0, 5) : null,
     meetPoint: d?.meet_point ?? null,
