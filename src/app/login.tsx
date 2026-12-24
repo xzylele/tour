@@ -67,7 +67,7 @@ export default function LoginScreen() {
         </Pressable>
 
         <View style={styles.badge}>
-          <Icon name="compass" size={28} color={C.onLime} strokeWidth={2} />
+          <Icon name="compass" size={28} color={C.onMarigold} strokeWidth={2} />
         </View>
         <Text style={styles.h1} accessibilityRole="header">
           {mode === 'signin' ? 'ยินดีต้อนรับกลับ' : 'สร้างบัญชีใหม่'}
@@ -189,7 +189,7 @@ const useStyles = makeStyles((C) =>
       width: 60,
       height: 60,
       borderRadius: 30,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

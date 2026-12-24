@@ -45,7 +45,7 @@ export function TourHeroCard({ tour, width, height }: { tour: Tour; width: numbe
             </Text>
           </View>
           <View style={styles.go}>
-            <Icon name="arrowUpRight" size={18} color={C.onLime} strokeWidth={2.4} />
+            <Icon name="arrowUpRight" size={18} color={C.onMarigold} strokeWidth={2.4} />
           </View>
         </View>
       </Pressable>
@@ -109,7 +109,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     fontFamily: Font.semi,
     fontSize: 12,
     lineHeight: 18,
-    color: C.lime,
+    color: C.marigold,
   },
   meta: {
     fontFamily: Font.regular,
@@ -119,7 +119,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   price: {
     fontFamily: Font.bold,
-    color: C.lime,
+    color: C.marigold,
   },
   strike: {
     textDecorationLine: 'line-through',
@@ -134,7 +134,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: C.lime,
+    backgroundColor: C.marigold,
     alignItems: 'center',
     justifyContent: 'center',
   },

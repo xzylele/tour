@@ -156,10 +156,10 @@ const useStyles = makeStyles((C) =>
       borderWidth: 1,
       borderColor: C.track,
     },
-    pinHot: { backgroundColor: C.lime, borderColor: C.lime },
+    pinHot: { backgroundColor: C.marigold, borderColor: C.marigold },
     pinOn: { backgroundColor: C.selectedBg, borderColor: C.selectedBg },
     pinText: { fontFamily: Font.semi, fontSize: 13, color: C.text },
-    pinTextHot: { color: C.onLime },
+    pinTextHot: { color: C.onMarigold },
     pinTextOn: { color: C.selectedFg },
     tail: {
       width: 8,
@@ -171,7 +171,7 @@ const useStyles = makeStyles((C) =>
       borderBottomWidth: 1,
       borderColor: C.track,
     },
-    tailHot: { backgroundColor: C.lime, borderColor: C.lime },
+    tailHot: { backgroundColor: C.marigold, borderColor: C.marigold },
     tailOn: { backgroundColor: C.selectedBg, borderColor: C.selectedBg },
     cluster: {
       minWidth: 40,

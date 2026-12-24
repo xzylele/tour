@@ -35,7 +35,7 @@ export function Stars({
       {[1, 2, 3, 4, 5].map((n) => {
         const on = n <= Math.round(value);
         const star = (
-          <Icon name="star" size={size} color={on ? C.limeDot : C.track} filled={on} strokeWidth={1.6} />
+          <Icon name="star" size={size} color={on ? C.marigoldDot : C.track} filled={on} strokeWidth={1.6} />
         );
         return onChange ? (
           <Pressable
@@ -211,9 +211,9 @@ const useStyles = makeStyles((C) =>
       textAlignVertical: 'top',
     },
     reportActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-    btn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: C.lime },
+    btn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: C.marigold },
     btnDisabled: { opacity: 0.5 },
-    btnText: { fontFamily: Font.semi, fontSize: 13, color: C.onLime },
+    btnText: { fontFamily: Font.semi, fontSize: 13, color: C.onMarigold },
     btnMuted: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: C.surface },
     btnMutedText: { fontFamily: Font.semi, fontSize: 13, color: C.text },
     msgOk: { fontFamily: Font.medium, fontSize: 12, color: C.successFg },

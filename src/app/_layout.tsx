@@ -1,10 +1,10 @@
 import {
-  IBMPlexSansThai_400Regular,
-  IBMPlexSansThai_500Medium,
-  IBMPlexSansThai_600SemiBold,
-  IBMPlexSansThai_700Bold,
-} from '@expo-google-fonts/ibm-plex-sans-thai';
-import { Prompt_600SemiBold, Prompt_700Bold } from '@expo-google-fonts/prompt';
+  IBMPlexSansThaiLooped_400Regular,
+  IBMPlexSansThaiLooped_500Medium,
+  IBMPlexSansThaiLooped_600SemiBold,
+  IBMPlexSansThaiLooped_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-thai-looped';
+import { Anuphan_600SemiBold, Anuphan_700Bold } from '@expo-google-fonts/anuphan';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, type Href } from 'expo-router';
@@ -25,12 +25,12 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Prompt_600SemiBold,
-    Prompt_700Bold,
-    IBMPlexSansThai_400Regular,
-    IBMPlexSansThai_500Medium,
-    IBMPlexSansThai_600SemiBold,
-    IBMPlexSansThai_700Bold,
+    Anuphan_600SemiBold,
+    Anuphan_700Bold,
+    IBMPlexSansThaiLooped_400Regular,
+    IBMPlexSansThaiLooped_500Medium,
+    IBMPlexSansThaiLooped_600SemiBold,
+    IBMPlexSansThaiLooped_700Bold,
   });
 
   // รอฟอนต์ก่อน (splash screen ยังแสดงอยู่) ถ้าโหลดไม่ได้ก็ใช้ฟอนต์ระบบแทน

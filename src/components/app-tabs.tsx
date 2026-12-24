@@ -57,7 +57,7 @@ function TabButton({ isFocused, icon, label, ...props }: TabButtonProps) {
       accessibilityState={{ selected: !!isFocused }}
       style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
       <View style={[styles.pill, isFocused && styles.pillActive]}>
-        <Icon name={icon} size={22} color={isFocused ? C.onLime : C.muted} strokeWidth={2} />
+        <Icon name={icon} size={22} color={isFocused ? C.text : C.muted} strokeWidth={2} />
       </View>
       <Text style={[styles.label, isFocused && styles.labelActive]} numberOfLines={1}>
         {label}
@@ -96,12 +96,12 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   pill: {
     width: 56,
     height: 30,
-    borderRadius: 15,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillActive: {
-    backgroundColor: C.lime,
+    backgroundColor: C.tintSea,
   },
   label: {
     fontFamily: Font.medium,

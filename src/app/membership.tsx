@@ -141,7 +141,7 @@ const useStyles = makeStyles((C) =>
     stat: { flex: 1, borderRadius: 18, backgroundColor: C.surface, padding: 14 },
     statValue: { fontFamily: Font.display, fontSize: 22, lineHeight: 30, color: C.text },
     tierRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 10 },
-    tierRowOn: { backgroundColor: C.limeSoft },
+    tierRowOn: { backgroundColor: C.marigoldSoft },
     dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2 },
     tierName: { fontFamily: Font.semi, fontSize: 15, lineHeight: 22, color: C.text },
     pct: { fontFamily: Font.display, fontSize: 20, lineHeight: 28, color: C.text },

@@ -91,7 +91,7 @@ export default function ForgotPasswordScreen() {
         </Pressable>
 
         <View style={styles.badge}>
-          <Icon name={step === 'done' ? 'check' : 'lock'} size={26} color={C.onLime} strokeWidth={2.2} />
+          <Icon name={step === 'done' ? 'check' : 'lock'} size={26} color={C.onMarigold} strokeWidth={2.2} />
         </View>
 
         {step === 'done' ? (
@@ -254,7 +254,7 @@ const useStyles = makeStyles((C) =>
       width: 60,
       height: 60,
       borderRadius: 30,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

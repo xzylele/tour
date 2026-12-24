@@ -117,10 +117,10 @@ const useStyles = makeStyles((C) =>
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
     cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 2 },
     day: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    dayOn: { backgroundColor: C.lime },
+    dayOn: { backgroundColor: C.marigold },
     dayTaken: { borderWidth: 1.5, borderColor: C.muted, borderStyle: 'dashed' },
     dayText: { fontFamily: Font.medium, fontSize: 14, color: C.text },
-    dayTextOn: { fontFamily: Font.bold, color: C.onLime },
+    dayTextOn: { fontFamily: Font.bold, color: C.onMarigold },
     dayDisabled: { color: C.placeholder },
   }),
 );

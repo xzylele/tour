@@ -169,7 +169,7 @@ function ReviewCard(props: {
 
       <View style={styles.actions}>
         {props.canReply && !r.hidden && !editing && (
-          <SmallButton title={r.reply ? 'แก้คำตอบ' : 'ตอบกลับ'} variant={r.reply ? 'muted' : 'lime'} onPress={() => setEditing(true)} />
+          <SmallButton title={r.reply ? 'แก้คำตอบ' : 'ตอบกลับ'} variant={r.reply ? 'muted' : 'marigold'} onPress={() => setEditing(true)} />
         )}
         {editing && (
           <>
@@ -185,7 +185,7 @@ function ReviewCard(props: {
             )}
             <SmallButton
               title={busy ? 'กำลังบันทึก…' : 'บันทึกคำตอบ'}
-              variant="lime"
+              variant="marigold"
               disabled={busy || text.trim() === ''}
               onPress={() => run(() => replyReview(r.id, text))}
             />

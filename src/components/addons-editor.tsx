@@ -101,7 +101,7 @@ export function AddonsCard({ tourId }: { tourId: string }) {
       title="บริการเสริม"
       right={
         !draft && !full ? (
-          <SmallButton title="+ เพิ่ม" variant="lime" disabled={items === null} onPress={() => setDraft({ ...EMPTY })} />
+          <SmallButton title="+ เพิ่ม" variant="marigold" disabled={items === null} onPress={() => setDraft({ ...EMPTY })} />
         ) : undefined
       }>
       <Text style={styles.muted}>
@@ -175,7 +175,7 @@ export function AddonsCard({ tourId }: { tourId: string }) {
             label={(u) => (u === 'person' ? 'ต่อคน (ลูกค้าเลือกจำนวนคน)' : 'ครั้งเดียวต่อการจอง')}
           />
           <View style={styles.btns}>
-            <SmallButton title={busy ? 'กำลังบันทึก…' : 'บันทึก'} variant="lime" disabled={busy} onPress={save} />
+            <SmallButton title={busy ? 'กำลังบันทึก…' : 'บันทึก'} variant="marigold" disabled={busy} onPress={save} />
             <SmallButton
               title="ยกเลิก"
               disabled={busy}

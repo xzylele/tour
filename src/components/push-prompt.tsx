@@ -56,7 +56,7 @@ export function PushPrompt({ compact = false }: { compact?: boolean }) {
   return (
     <View style={styles.card}>
       <View style={styles.icon}>
-        <Icon name="bell" size={18} color={C.onLime} />
+        <Icon name="bell" size={18} color={C.onMarigold} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title}>การแจ้งเตือน{perm === 'granted' ? ' · เปิดอยู่' : ''}</Text>
@@ -91,7 +91,7 @@ const useStyles = makeStyles((C) =>
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

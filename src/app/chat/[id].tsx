@@ -237,7 +237,7 @@ export default function ChatScreen() {
               <AgencyAvatar id={conv.agencies.id} name={conv.agencies.name} size={40} logoUrl={conv.agencies.logo_url} />
             ) : (
               <View style={styles.avatar}>
-                <Icon name="user" size={18} color={C.onLime} filled />
+                <Icon name="user" size={18} color={C.onMarigold} filled />
               </View>
             )}
             <View style={styles.flex}>
@@ -369,7 +369,7 @@ export default function ChatScreen() {
               disabled={!text.trim() || sending}
               onPress={() => send(text)}
               style={[styles.sendBtn, (!text.trim() || sending) && styles.sendBtnOff]}>
-              <Icon name="send" size={20} color={C.onLime} strokeWidth={2.2} />
+              <Icon name="send" size={20} color={C.onMarigold} strokeWidth={2.2} />
             </Pressable>
           </View>
         </View>
@@ -405,7 +405,7 @@ const useStyles = makeStyles((C) =>
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -437,11 +437,11 @@ const useStyles = makeStyles((C) =>
     },
     tourRefText: { flexShrink: 1, fontFamily: Font.medium, fontSize: 12, color: C.text },
     bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20 },
-    bubbleMine: { backgroundColor: C.lime, borderBottomRightRadius: 6 },
+    bubbleMine: { backgroundColor: C.marigold, borderBottomRightRadius: 6 },
     bubbleTheirs: { backgroundColor: C.surface, borderBottomLeftRadius: 6 },
     pending: { opacity: 0.6 },
     msg: { fontFamily: Font.regular, fontSize: 15, lineHeight: 23, color: C.text },
-    msgMine: { color: C.onLime },
+    msgMine: { color: C.onMarigold },
     meta: { fontFamily: Font.regular, fontSize: 11, color: C.muted, marginHorizontal: 6, marginBottom: 4 },
     composer: {
       paddingTop: 10,
@@ -461,7 +461,7 @@ const useStyles = makeStyles((C) =>
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 14,
-      backgroundColor: C.limeSoft,
+      backgroundColor: C.marigoldSoft,
     },
     tagText: { flexShrink: 1, fontFamily: Font.medium, fontSize: 12, color: C.text },
     chips: { gap: 8 },
@@ -492,7 +492,7 @@ const useStyles = makeStyles((C) =>
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

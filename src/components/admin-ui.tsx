@@ -141,7 +141,7 @@ export function ChipGroup<T extends string>(props: {
 export function SmallButton(props: {
   title: string;
   onPress: () => void;
-  variant?: 'lime' | 'muted' | 'danger';
+  variant?: 'marigold' | 'muted' | 'danger';
   confirm?: string;
   disabled?: boolean;
 }) {
@@ -164,7 +164,7 @@ export function SmallButton(props: {
       onPress={press}
       style={({ pressed }) => [
         styles.small,
-        v === 'lime' && styles.smallLime,
+        v === 'marigold' && styles.smallMarigold,
         v === 'danger' && styles.smallDanger,
         armed && styles.smallArmed,
         (pressed || props.disabled) && { opacity: props.disabled ? 0.4 : 0.75 },
@@ -172,7 +172,7 @@ export function SmallButton(props: {
       <Text
         style={[
           styles.smallText,
-          v === 'lime' && styles.smallTextLime,
+          v === 'marigold' && styles.smallTextMarigold,
           v === 'danger' && styles.smallTextDanger,
           armed && styles.smallTextArmed,
         ]}>
@@ -285,11 +285,11 @@ const useStyles = makeStyles((C) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    smallLime: { backgroundColor: C.lime },
+    smallMarigold: { backgroundColor: C.marigold },
     smallDanger: { backgroundColor: C.cancelBg },
     smallArmed: { backgroundColor: C.danger },
     smallText: { fontFamily: Font.semi, fontSize: 13, color: C.text },
-    smallTextLime: { color: C.onLime },
+    smallTextMarigold: { color: C.onMarigold },
     smallTextDanger: { color: C.cancelFg },
     smallTextArmed: { color: '#FFFFFF' },
     banner: { borderRadius: 16, padding: 12, backgroundColor: C.warningBg },

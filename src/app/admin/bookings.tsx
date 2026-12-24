@@ -161,7 +161,7 @@ export default function AdminBookings() {
       {byDeparture && bookings && active.length > 0 && (
         <Card
           title="รายชื่อผู้เดินทาง"
-          right={<SmallButton title={Platform.OS === 'web' ? 'ดาวน์โหลด CSV' : 'แชร์รายชื่อ'} variant="lime" onPress={download} />}>
+          right={<SmallButton title={Platform.OS === 'web' ? 'ดาวน์โหลด CSV' : 'แชร์รายชื่อ'} variant="marigold" onPress={download} />}>
           {travError ? (
             <Banner kind="error">{travError}</Banner>
           ) : (
@@ -238,7 +238,7 @@ export default function AdminBookings() {
               {platform && b.status === 'pending' && (
                 <SmallButton
                   title="ยืนยันรับเงินแล้ว"
-                  variant="lime"
+                  variant="marigold"
                   confirm="แตะอีกครั้งเพื่อยืนยัน"
                   disabled={busyId === b.id}
                   onPress={() => change(b.id, 'paid')}

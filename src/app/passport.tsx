@@ -188,7 +188,7 @@ function MedalTile({ medal: m }: { medal: Medal }) {
       accessibilityLabel={`เหรียญ${m.name} ${m.how} ${m.earned ? 'ได้แล้ว' : `ทำได้ ${m.have} จาก ${m.need}`}`}
       style={styles.medal}>
       <View style={[styles.medalIcon, m.earned && styles.medalIconOn]}>
-        <Icon name={m.icon} size={22} color={m.earned ? C.onLime : C.muted} strokeWidth={2.2} />
+        <Icon name={m.icon} size={22} color={m.earned ? C.onMarigold : C.muted} strokeWidth={2.2} />
       </View>
       <View style={styles.flex}>
         <Text style={styles.medalName}>{m.name}</Text>
@@ -223,7 +223,7 @@ const useStyles = makeStyles((C) =>
     h2: { fontFamily: Font.displaySemi, fontSize: 17, lineHeight: 26, color: C.text },
     section: { gap: 10 },
     passport: { borderRadius: 28, backgroundColor: C.elevated, padding: 20, gap: 20 },
-    brand: { fontFamily: Font.displaySemi, fontSize: 15, lineHeight: 24, color: C.lime },
+    brand: { fontFamily: Font.displaySemi, fontSize: 15, lineHeight: 24, color: C.marigold },
     stats: { flexDirection: 'row', gap: 8 },
     stat: { flex: 1 },
     statValue: { fontFamily: Font.display, fontSize: 28, lineHeight: 40, color: C.onElevated },
@@ -269,7 +269,7 @@ const useStyles = makeStyles((C) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    medalIconOn: { backgroundColor: C.lime },
+    medalIconOn: { backgroundColor: C.marigold },
     medalName: { fontFamily: Font.semi, fontSize: 15, lineHeight: 23, color: C.text },
     medalState: { fontFamily: Font.semi, fontSize: 13, color: C.muted },
     medalStateOn: { color: C.successFg },

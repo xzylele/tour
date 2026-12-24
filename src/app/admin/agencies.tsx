@@ -134,7 +134,7 @@ function AgencyCard({ agency: a, onChanged }: { agency: AdminAgency; onChanged: 
       </View>
       <View style={styles.actions}>
         {a.status !== 'approved' && (
-          <SmallButton title="อนุมัติ" variant="lime" disabled={busy} onPress={() => act('approved')} />
+          <SmallButton title="อนุมัติ" variant="marigold" disabled={busy} onPress={() => act('approved')} />
         )}
         {a.status === 'approved' && (
           <SmallButton title="บันทึกค่าคอมมิชชัน" disabled={busy} onPress={() => act('approved')} />

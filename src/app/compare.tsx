@@ -81,7 +81,7 @@ export default function CompareScreen() {
       cell: (t) =>
         t.reviews > 0 ? (
           <View style={styles.line}>
-            <Icon name="star" size={14} color={C.limeDot} filled />
+            <Icon name="star" size={14} color={C.marigoldDot} filled />
             <Text style={styles.value}>
               {t.rating.toFixed(1)} <Text style={styles.small}>({t.reviews} รีวิว)</Text>
             </Text>
@@ -245,6 +245,7 @@ export default function CompareScreen() {
                   <View key={t.id} style={[styles.actions, { width: colW }]}>
                     <PrimaryButton
                       title="จอง"
+                      variant="marigold"
                       height={44}
                       onPress={() => router.push({ pathname: '/book/[id]', params: { id: t.id } })}
                     />
@@ -330,11 +331,11 @@ const useStyles = makeStyles((C) =>
       height: 20,
       paddingHorizontal: 8,
       borderRadius: 10,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       justifyContent: 'center',
       marginBottom: 4,
     },
-    bestText: { fontFamily: Font.bold, fontSize: 11, color: C.onLime },
+    bestText: { fontFamily: Font.bold, fontSize: 11, color: C.onMarigold },
     big: { fontFamily: Font.display, fontSize: 20, lineHeight: 28, color: C.text },
     value: { fontFamily: Font.medium, fontSize: 14, lineHeight: 20, color: C.text },
     small: { fontFamily: Font.regular, fontSize: 12, lineHeight: 18, color: C.muted },

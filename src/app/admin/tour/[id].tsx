@@ -528,7 +528,7 @@ function TourImageEditor(props: { tourId: string; url: string | null; onChanged:
       <View style={styles.rowGap}>
         <SmallButton
           title={busy ? 'กำลังอัปโหลด…' : uploaded ? 'เปลี่ยนรูป' : 'อัปโหลดรูป'}
-          variant="lime"
+          variant="marigold"
           disabled={busy}
           onPress={pick}
         />
@@ -593,7 +593,7 @@ function LocationEditor(props: { tourId: string; value: LatLng | null; onChanged
       <View style={styles.locActions}>
         <SmallButton
           title={busy ? 'กำลังบันทึก…' : 'บันทึกตำแหน่ง'}
-          variant="lime"
+          variant="marigold"
           disabled={busy || !draft || !changed}
           onPress={() => save(draft)}
         />
@@ -720,7 +720,7 @@ function GalleryEditor(props: {
       <View style={styles.rowGap}>
         <SmallButton
           title={busy ?? (left > 0 ? `+ เพิ่มรูป (อีก ${left} รูป)` : 'ครบ 8 รูปแล้ว')}
-          variant="lime"
+          variant="marigold"
           disabled={!!busy || left <= 0}
           onPress={add}
         />
@@ -784,7 +784,7 @@ function DealEditor(props: { tourId: string; departure: AdminDeparture; price: n
         </>
       )}
       <View style={styles.rowStart}>
-        <SmallButton title={n > 0 ? 'เปิดดีล' : 'ปิดดีล'} variant="lime" disabled={busy} onPress={() => save(n)} />
+        <SmallButton title={n > 0 ? 'เปิดดีล' : 'ปิดดีล'} variant="marigold" disabled={busy} onPress={() => save(n)} />
         <SmallButton title="ยกเลิก" disabled={busy} onPress={() => props.onDone(false)} />
       </View>
     </View>
@@ -859,7 +859,7 @@ function MeetEditor(props: { tourId: string; departure: string; onDone: () => vo
         maxLength={20}
       />
       <View style={styles.rowStart}>
-        <SmallButton title={busy ? 'กำลังบันทึก…' : 'บันทึก'} variant="lime" disabled={busy} onPress={save} />
+        <SmallButton title={busy ? 'กำลังบันทึก…' : 'บันทึก'} variant="marigold" disabled={busy} onPress={save} />
         <SmallButton title="ปิด" disabled={busy} onPress={props.onDone} />
       </View>
     </View>
@@ -943,7 +943,7 @@ function DeparturesCard(props: {
             {changed && (
               <SmallButton
                 title="บันทึก"
-                variant="lime"
+                variant="marigold"
                 disabled={busy}
                 onPress={async () => {
                   const n = int(value);
@@ -1015,7 +1015,7 @@ function DeparturesCard(props: {
         <View style={styles.addBtn}>
           <SmallButton
             title={dates.length > 1 ? `+ เพิ่ม ${dates.length} รอบ` : '+ เพิ่มรอบ'}
-            variant="lime"
+            variant="marigold"
             disabled={busy || dates.length === 0}
             onPress={onAdd}
           />

@@ -72,7 +72,7 @@ export default function AdminHome() {
         scope.canEdit ? (
           <SmallButton
             title="+ เพิ่มทัวร์"
-            variant="lime"
+            variant="marigold"
             onPress={() => router.push({ pathname: '/admin/tour/[id]', params: { id: 'new' } })}
           />
         ) : undefined
@@ -104,7 +104,7 @@ export default function AdminHome() {
           right={
             <SmallButton
               title={unreadChats > 0 ? `ใหม่ ${unreadChats}` : 'เปิด'}
-              variant={unreadChats > 0 ? 'lime' : 'muted'}
+              variant={unreadChats > 0 ? 'marigold' : 'muted'}
               onPress={() => router.push('/admin/inbox')}
             />
           }>
@@ -118,7 +118,7 @@ export default function AdminHome() {
 
       <Card
         title="รายงานยอดขาย"
-        right={<SmallButton title="เปิด" variant="lime" onPress={() => router.push('/admin/sales')} />}>
+        right={<SmallButton title="เปิด" variant="marigold" onPress={() => router.push('/admin/sales')} />}>
         <Text style={styles.muted}>
           รายได้ คอมมิชชัน ทัวร์ขายดี อัตรายกเลิก และที่นั่งที่ขายได้{platform ? ' แยกดูรายเอเจนซีได้' : ''}
         </Text>
@@ -154,7 +154,7 @@ export default function AdminHome() {
 
       <Card
         title="เช็กอินหน้างาน"
-        right={<SmallButton title="เปิด" variant="lime" onPress={() => router.push('/admin/check-in')} />}>
+        right={<SmallButton title="เปิด" variant="marigold" onPress={() => router.push('/admin/check-in')} />}>
         <Text style={styles.muted}>สแกน QR ตั๋วลูกค้าที่จุดนัดพบ และดูรายชื่อคนที่เดินทางวันนี้</Text>
       </Card>
 
@@ -304,7 +304,7 @@ const useStyles = makeStyles((C) =>
       paddingVertical: 8,
       justifyContent: 'center',
     },
-    depFull: { backgroundColor: C.limeSoft },
+    depFull: { backgroundColor: C.marigoldSoft },
     depDate: { fontFamily: Font.semi, fontSize: 14, color: C.text },
     depSeats: { fontFamily: Font.regular, fontSize: 12, color: C.muted },
   }),

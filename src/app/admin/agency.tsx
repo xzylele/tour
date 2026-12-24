@@ -271,7 +271,7 @@ function LogoCard(props: {
           )}
           <SmallButton
             title={busy ? 'กำลังอัปโหลด…' : props.logoUrl ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}
-            variant="lime"
+            variant="marigold"
             disabled={busy}
             onPress={pick}
           />
@@ -329,7 +329,7 @@ function StaffCard(props: { agencyId: string; owner: boolean; approved: boolean;
       title={`ทีมงาน (${members?.length ?? '…'})`}
       right={
         owner && props.approved ? (
-          <SmallButton title="+ เชิญพนักงาน" variant="lime" disabled={busy} onPress={() => act(createAgencyInvite)} />
+          <SmallButton title="+ เชิญพนักงาน" variant="marigold" disabled={busy} onPress={() => act(createAgencyInvite)} />
         ) : undefined
       }>
       {error && <Banner kind="error">{error}</Banner>}

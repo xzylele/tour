@@ -62,7 +62,7 @@ export function TourListItem({
             <Icon
               name="star"
               size={12}
-              color={tour.reviews > 0 ? C.limeDot : C.muted}
+              color={tour.reviews > 0 ? C.marigoldDot : C.muted}
               filled={tour.reviews > 0}
             />
             <Text style={styles.small}>

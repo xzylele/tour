@@ -240,7 +240,7 @@ function CreateCard(props: { agencyId: string; tourNames: Record<string, string>
             <SmallButton
               key={id}
               title={`${on ? '✓ ' : ''}${props.tourNames[id]}`}
-              variant={on ? 'lime' : 'muted'}
+              variant={on ? 'marigold' : 'muted'}
               onPress={() => set('tours', on ? form.tours.filter((x) => x !== id) : [...form.tours, id])}
             />
           );
@@ -248,7 +248,7 @@ function CreateCard(props: { agencyId: string; tourNames: Record<string, string>
       </View>
       {banner && <Banner kind={banner.kind}>{banner.text}</Banner>}
       <View style={styles.actions}>
-        <SmallButton title={saving ? 'กำลังสร้าง…' : 'สร้างโค้ด'} variant="lime" disabled={saving} onPress={save} />
+        <SmallButton title={saving ? 'กำลังสร้าง…' : 'สร้างโค้ด'} variant="marigold" disabled={saving} onPress={save} />
       </View>
     </Card>
   );
@@ -315,7 +315,7 @@ function PromoCard(props: {
           {(!p.active || expired) && (
             <SmallButton
               title={expired ? 'ต่ออายุ 30 วัน' : 'เปิดใช้อีกครั้ง'}
-              variant="lime"
+              variant="marigold"
               disabled={busy}
               onPress={() =>
                 patch(

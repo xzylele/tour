@@ -110,8 +110,8 @@ export function TourMap(props: TourMapProps) {
       if (it.kind === 'pin') {
         const { pin } = it;
         const on = pin.id === props.selectedId;
-        const bg = on ? C.selectedBg : pin.hot ? C.lime : C.surface;
-        const fg = on ? C.selectedFg : pin.hot ? C.onLime : C.text;
+        const bg = on ? C.selectedBg : pin.hot ? C.marigold : C.surface;
+        const fg = on ? C.selectedFg : pin.hot ? C.onMarigold : C.text;
         const border = on || pin.hot ? bg : C.track;
         const html =
           `<div style="position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;cursor:pointer">` +

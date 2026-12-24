@@ -49,7 +49,7 @@ export default function ProfileScreen() {
 
         <View style={styles.hero}>
           <View style={styles.avatar}>
-            <Icon name="user" size={26} color={C.lime} filled />
+            <Icon name="user" size={26} color={C.marigold} filled />
           </View>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>

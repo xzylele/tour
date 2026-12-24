@@ -53,7 +53,7 @@ async function ensureChannel() {
   await Notifications.setNotificationChannelAsync(PUSH_CHANNEL, {
     name: 'การจองและการเดินทาง',
     importance: AndroidImportance.HIGH,
-    lightColor: '#D7F25B',
+    lightColor: '#D4330F',
   });
 }
 

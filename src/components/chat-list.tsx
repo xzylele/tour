@@ -81,7 +81,7 @@ export function ChatList({ side, userId, agencyId }: { side: ChatSide; userId?: 
               <AgencyAvatar id={c.agencies.id} name={c.agencies.name} size={44} logoUrl={c.agencies.logo_url} />
             ) : (
               <View style={styles.avatar}>
-                <Icon name="user" size={20} color={C.onLime} filled />
+                <Icon name="user" size={20} color={C.onMarigold} filled />
               </View>
             )}
             <View style={styles.body}>
@@ -121,13 +121,13 @@ const useStyles = makeStyles((C) =>
     empty: { alignItems: 'center', gap: 10, paddingVertical: 32, paddingHorizontal: 16 },
     list: { gap: 8 },
     item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: C.surface },
-    itemUnread: { backgroundColor: C.limeSoft },
+    itemUnread: { backgroundColor: C.marigoldSoft },
     pressed: { opacity: 0.6 },
     avatar: {
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

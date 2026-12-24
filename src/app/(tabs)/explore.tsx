@@ -637,11 +637,11 @@ const useStyles = makeStyles((C) =>
       height: 20,
       borderRadius: 10,
       paddingHorizontal: 5,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { fontFamily: Font.bold, fontSize: 11, color: C.onLime },
+    badgeText: { fontFamily: Font.bold, fontSize: 11, color: C.onMarigold },
     count: { flex: 1, fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.muted },
     activeChip: {
       height: 32,

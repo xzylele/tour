@@ -128,7 +128,7 @@ export default function TourDetailScreen() {
             <View style={styles.bento}>
               <View style={[styles.tile, styles.tileInk]}>
                 <Text style={[styles.tileLabel, { color: C.mutedOnInk }]}>คะแนน</Text>
-                <Text style={[styles.tileValue, { color: C.lime }]}>
+                <Text style={[styles.tileValue, { color: C.marigold }]}>
                   {tour.reviews > 0 ? tour.rating.toFixed(1) : 'ใหม่'}
                 </Text>
                 <Text style={[styles.tileLabel, { color: C.mutedOnInk }]}>
@@ -541,7 +541,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: C.limeDot,
+    backgroundColor: C.marigoldDot,
   },
   chipText: {
     fontFamily: Font.medium,
@@ -564,7 +564,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: C.limeSoft,
+    backgroundColor: C.marigoldSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -463,7 +463,7 @@ export default function BookTourScreen() {
                     }
                     style={styles.addonHead}>
                     <View style={[styles.check, on && styles.checkOn]}>
-                      {on && <Icon name="check" size={14} color={C.onLime} strokeWidth={3} />}
+                      {on && <Icon name="check" size={14} color={C.onMarigold} strokeWidth={3} />}
                     </View>
                     <View style={styles.flex}>
                       <Text style={styles.addonTitle}>{a.title}</Text>
@@ -502,7 +502,7 @@ export default function BookTourScreen() {
               style={[styles.addon, useCredit && styles.addonOn]}>
               <View style={styles.addonHead}>
                 <View style={[styles.check, useCredit && styles.checkOn]}>
-                  {useCredit && <Icon name="check" size={14} color={C.onLime} strokeWidth={3} />}
+                  {useCredit && <Icon name="check" size={14} color={C.onMarigold} strokeWidth={3} />}
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.addonTitle}>ใช้เครดิต {formatBaht(creditAvail)}</Text>
@@ -707,6 +707,7 @@ function WaitlistCard(props: {
         </View>
         {msg && <Text style={msg.ok ? styles.waitOk : styles.error}>{msg.text}</Text>}
         <PrimaryButton
+          variant="marigold"
           title={
             busy
               ? 'กำลังบันทึก…'
@@ -979,7 +980,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     borderColor: 'transparent',
   },
   addonOn: {
-    borderColor: C.lime,
+    borderColor: C.marigold,
   },
   addonHead: {
     flexDirection: 'row',
@@ -996,8 +997,8 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     justifyContent: 'center',
   },
   checkOn: {
-    backgroundColor: C.lime,
-    borderColor: C.lime,
+    backgroundColor: C.marigold,
+    borderColor: C.marigold,
   },
   addonTitle: {
     fontFamily: Font.semi,
@@ -1138,20 +1139,20 @@ const useStyles = makeStyles((C) => StyleSheet.create({
   },
   offerBox: {
     borderRadius: 24,
-    backgroundColor: C.lime,
+    backgroundColor: C.marigold,
     padding: 16,
     gap: 4,
   },
   offerTitle: {
     fontFamily: Font.bold,
     fontSize: 16,
-    color: C.onLime,
+    color: C.onMarigold,
   },
   offerText: {
     fontFamily: Font.regular,
     fontSize: 13,
     lineHeight: 20,
-    color: C.onLime,
+    color: C.onMarigold,
   },
   waitBox: {
     borderRadius: 24,

@@ -74,7 +74,7 @@ export default function TripsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Icon name="suitcase" size={30} color={C.onLime} />
+              <Icon name="suitcase" size={30} color={C.onMarigold} />
             </View>
             <Text style={styles.emptyTitle}>
               {tab === 'upcoming' ? 'ยังไม่มีทริปที่กำลังจะถึง' : 'ยังไม่มีประวัติการเดินทาง'}
@@ -291,13 +291,13 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     height: 28,
     paddingHorizontal: 12,
     borderRadius: 14,
-    backgroundColor: C.lime,
+    backgroundColor: C.marigold,
     justifyContent: 'center',
   },
   countdownText: {
     fontFamily: Font.bold,
     fontSize: 12,
-    color: C.onLime,
+    color: C.onMarigold,
   },
   muted: {
     fontFamily: Font.regular,
@@ -317,7 +317,7 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: C.lime,
+    backgroundColor: C.marigold,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,

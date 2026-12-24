@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Font, type Palette } from '@/constants/theme';
+import { Font, Radius, type Palette } from '@/constants/theme';
 import { useColors } from '@/theme/theme-provider';
 
-/** primary = ปุ่มหลักของหน้า: ดำในโหมดสว่าง, เขียวมะนาวในโหมดมืด */
-type Variant = 'primary' | 'lime' | 'ink' | 'muted';
+/** primary = ปุ่มหลักของหน้า: แดงชาด (ใช้ปุ่มเดียวต่อหน้า) */
+type Variant = 'primary' | 'marigold' | 'ink' | 'muted';
 
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
@@ -18,15 +18,15 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
 };
 
 const colorsFor = (C: Palette): Record<Variant, { bg: string; fg: string; arrowBg: string; arrowFg: string }> => ({
-  primary: { bg: C.accentBtnBg, fg: C.accentBtnFg, arrowBg: C.accentBtnFg, arrowFg: C.accentBtnBg },
-  lime: { bg: C.lime, fg: C.onLime, arrowBg: C.onLime, arrowFg: C.lime },
-  ink: { bg: C.elevated, fg: C.onElevated, arrowBg: C.lime, arrowFg: C.onLime },
+  primary: { bg: C.action, fg: C.onAction, arrowBg: C.onAction, arrowFg: C.action },
+  marigold: { bg: C.marigold, fg: C.onMarigold, arrowBg: C.onMarigold, arrowFg: C.marigold },
+  ink: { bg: C.elevated, fg: C.onElevated, arrowBg: C.marigold, arrowFg: C.onMarigold },
   muted: { bg: C.surfaceMuted, fg: C.text, arrowBg: C.accentBtnBg, arrowFg: C.accentBtnFg },
 });
 
 export function PrimaryButton({
   title,
-  variant = 'lime',
+  variant = 'primary',
   arrow = false,
   height = 52,
   disabled,
@@ -41,7 +41,7 @@ export function PrimaryButton({
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: c.bg, height, borderRadius: height / 2 },
+        { backgroundColor: c.bg, height, borderRadius: Radius.button },
         arrow && styles.withArrow,
         pressed && styles.pressed,
         disabled && styles.disabled,
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   arrow: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

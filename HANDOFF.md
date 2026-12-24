@@ -55,7 +55,7 @@ EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...   # ใช้ publishable key เท
 src/
   app/                       # ทุกไฟล์ในนี้คือหน้าจอ (Expo Router)
     _layout.tsx              # Provider + root Stack
-    (tabs)/index.tsx         # หน้าแรก: แถวทัวร์ (ดีล / แนะนำ / ออกเร็ว / ราคาถูก / คะแนนสูง) + แถบเอเจนซีพาร์ทเนอร์ ช่องค้นหาและหมวดพาไปหน้าค้นหา
+    (tabs)/index.tsx         # หน้าแรก: รูปใหญ่เปลี่ยนตามหมวดที่เลือก, ทริปถัดไป, ทริปที่ใกล้ออก, ดีลไฟไหม้, มีเวลากี่วัน, เอเจนซี
     (tabs)/explore.tsx       # ค้นหาทัวร์: ค้นแบบพิมพ์ภาษาคน + ตัวกรอง (ราคา วัน เดือน เอเจนซี คะแนน ดีล ♥ ที่บันทึกไว้ `saved=1`) + เรียงลำดับ, ค่าตัวกรองอยู่ใน URL
     (tabs)/trips.tsx         # ทริปของฉัน (การจองของผู้ใช้) ปุ่มตั๋ว QR และยกเลิก/คืนเงิน
     (tabs)/profile.tsx       # บัญชี: ธีม ล็อกอิน เมนูหลังบ้าน สมัครเอเจนซี และลิงก์ทัวร์ที่บันทึกไว้
@@ -126,11 +126,14 @@ src/
   app/gifts/[id].tsx          # ชำระ (จำลอง) แชร์ หรือยกเลิกบัตร
   app/travellers/[id].tsx     # แก้รายชื่อผู้เดินทางของการจอง
   components/icon.tsx         # ไอคอน SVG ทั้งแอป (`IconName`)
-  components/primary-button.tsx # ปุ่มหลัก variant primary / ink / lime / muted
+  components/primary-button.tsx # ปุ่มหลัก variant primary (แดง ค่าเริ่มต้น) / marigold / ink / muted
+  components/home-hero.tsx   # ส่วนบนของหน้าแรก: รูป ชื่อที่ ราคา ปุ่มเลือกหมวด
+  components/home-cards.tsx  # การ์ดของหน้าแรก: ทริปใกล้ออก / ดีล / ทริปถัดไป
+  components/corner.tsx      # มุมเว้าเชื่อมป้ายกับพื้นข้าง ๆ
   components/step-bar.tsx     # แถบขั้นตอนจอง กรอกข้อมูล → ชำระเงิน → รับตั๋ว
   components/app-tabs.tsx     # แถบเมนูล่าง 4 ปุ่ม + useTabBarSpace()
   components/tour-list-item.tsx # แถวผลค้นหา (หัวใจ + ช่องติ๊ก "เทียบ")
-  components/tour-hero-card.tsx # การ์ดทัวร์ใหญ่ (หน้าแรก, หน้าเอเจนซี)
+  components/tour-hero-card.tsx # การ์ดทัวร์ใหญ่ (หน้าเอเจนซี)
   components/scene.tsx        # รูปทัวร์ + ภาพวิว SVG ระหว่างโหลด
   components/chat-list.tsx    # รายการห้องแชท (ใช้ทั้งลูกค้าและเอเจนซี)
   components/traveller-form.tsx # ฟอร์มผู้เดินทางรายคน
@@ -248,7 +251,7 @@ on conflict do nothing;
 - Metro: เพิ่ม/ลบไฟล์ใน `src/app/` ขณะเปิด dev server อาจทำให้หน้าเว็บ SSR ขึ้น "Requiring unknown module" ให้รีสตาร์ต `npx expo start -c`
 
 ### แผนที่ทัวร์
-- หน้าค้นหามีปุ่ม "แผนที่" (`/explore?view=map`) ใช้ตัวกรองชุดเดิม หมุดแสดงราคาเริ่มต้น (ดีลไฟไหม้ = หมุดสีเขียวมะนาว + 🔥) หมุดใกล้กันรวมเป็นวงตัวเลข แตะแล้วซูมเข้า แตะหมุดแล้วมีการ์ดทัวร์ด้านล่าง ผลค้นหาเปลี่ยนแล้วซูมครอบทัวร์ที่เหลือ
+- หน้าค้นหามีปุ่ม "แผนที่" (`/explore?view=map`) ใช้ตัวกรองชุดเดิม หมุดแสดงราคาเริ่มต้น (ดีลไฟไหม้ = หมุดสีเหลือง + 🔥) หมุดใกล้กันรวมเป็นวงตัวเลข แตะแล้วซูมเข้า แตะหมุดแล้วมีการ์ดทัวร์ด้านล่าง ผลค้นหาเปลี่ยนแล้วซูมครอบทัวร์ที่เหลือ
 - พิกัดอยู่ใน `tours.lat` / `tours.lng` (migration 20261215000000) ทัวร์ที่ไม่มีพิกัดไม่ขึ้นบนแผนที่ แต่ยังอยู่ในรายการ ถ้าฐานข้อมูลยังไม่มีคอลัมน์ (ติดตั้งใหม่ยังไม่รัน migration) แอปใช้พิกัดใน `src/data/tour-coords.ts` แทน
 - เอเจนซีตั้งตำแหน่งในหน้าแก้ทัวร์ การ์ด "ตำแหน่งบนแผนที่": เลือกจุดหมายยอดนิยม (`PLACES`) หรือแตะบนแผนที่ แล้วกดบันทึก (บันทึกแยกจากปุ่มบันทึกทัวร์ เหมือนรูป)
 - มือถือใช้ `react-native-maps` (Apple Maps บน iOS, Google Maps บน Android ใช้ได้ใน Expo Go) เว็บใช้ `tour-map.web.tsx` = Leaflet + แผ่นแผนที่ OpenStreetMap โหลดหลังหน้าเปิด (Leaflet ใช้ `window` จึงห้าม import ตอน server render) โหมดมืดบนเว็บกลับสีแผ่นแผนที่ด้วย CSS filter
@@ -388,7 +391,8 @@ on conflict do nothing;
 - **ธีม:** ห้ามใช้สีตายตัว ให้ใช้ `makeStyles((C) => StyleSheet.create({...}))` หรือ `useColors()` เพราะต้องรองรับทั้งโหมดสว่างและมืด (ตั้งค่าได้ 3 แบบ: ตามเครื่อง / สว่าง / มืด)
 - **ข้อความ UI เป็นภาษาไทยทั้งหมด** error จากฐานข้อมูลให้แปลผ่าน `adminError()` ใน `admin-api.ts` หรือ `thaiError()` ใน `auth.tsx`
 - **หน้าหลังบ้าน** ใช้ `AdminScreen`, `Card`, `FormField`, `ChipGroup`, `SmallButton` (prop `confirm` = ต้องแตะ 2 ครั้ง เพราะ `Alert` ใช้บนเว็บไม่ได้), `Banner` และ `StatusPill` จาก `components/admin-ui.tsx`
-- **หน้าลูกค้า (ดีไซน์ใช้งานง่าย):** หนึ่งหน้า = ปุ่มหลักเดียว อยู่ในแถบล่างจอแบบเต็มความกว้าง ใช้ `PrimaryButton variant="primary"` (ดำในโหมดสว่าง เขียวมะนาวในโหมดมืด) ขั้นตอนจองใช้ `StepBar` จาก `components/step-bar.tsx` (กรอกข้อมูล → ชำระเงิน → รับตั๋ว) แถบเมนูล่าง (`components/app-tabs.tsx`) มี 4 ปุ่ม และมีชื่อกำกับทุกปุ่ม
+- **สีและตัวอักษร:** แต่ละหมวดทัวร์มีสีพื้นของตัวเอง ใช้ `categoryTint(C, category)` สีแดง `C.action` ใช้กับปุ่มหลักเท่านั้น สีเหลือง `C.marigold` เป็นสีเน้นรอง รอยบากแบบตั๋วใช้กับทริปที่จองแล้วเท่านั้น หัวข้อและปุ่มใช้ Anuphan เนื้อหาใช้ IBM Plex Sans Thai Looped (เรียกผ่าน `Font`)
+- **หน้าลูกค้า (ดีไซน์ใช้งานง่าย):** หนึ่งหน้า = ปุ่มหลักเดียว อยู่ในแถบล่างจอแบบเต็มความกว้าง ใช้ `PrimaryButton variant="primary"` (แดง ทั้งโหมดสว่างและมืด) ขั้นตอนจองใช้ `StepBar` จาก `components/step-bar.tsx` (กรอกข้อมูล → ชำระเงิน → รับตั๋ว) แถบเมนูล่าง (`components/app-tabs.tsx`) มี 4 ปุ่ม และมีชื่อกำกับทุกปุ่ม
 - ใช้ `useBackOffice()` เพื่อรู้ว่าผู้ใช้เป็นผู้ดูแลแพลตฟอร์มหรือเอเจนซี แล้วส่ง `scope.agencyId` ไปให้ `listTours` และ `listBookings`
 - **React Compiler เปิดอยู่:** ไม่ต้องใช้ `useMemo`/`useCallback` เอง (lint `preserve-manual-memoization` จะเตือน)
 - **Lint `react-hooks/purity`:** ห้ามเรียก `Date.now()` ตรง ๆ ตอน render ให้ใช้ `useNow()` จาก `hooks/use-now.ts`

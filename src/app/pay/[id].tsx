@@ -58,7 +58,7 @@ export default function PayScreen() {
         <StepBar current={2} />
         <View style={styles.success}>
           <View style={styles.successIcon}>
-            <Icon name="check" size={34} color={C.onLime} strokeWidth={2.6} />
+            <Icon name="check" size={34} color={C.onMarigold} strokeWidth={2.6} />
           </View>
           <Text style={styles.h1}>ชำระเงินเรียบร้อย</Text>
           <Text style={styles.center}>
@@ -315,7 +315,7 @@ const useStyles = makeStyles((C) =>
     flex: { flex: 1, minWidth: 0 },
     amountCard: { borderRadius: 20, padding: 18, gap: 4, backgroundColor: C.elevated },
     amountLabel: { fontFamily: Font.regular, fontSize: 13, lineHeight: 20, color: C.mutedOnInk },
-    amount: { fontFamily: Font.display, fontSize: 34, lineHeight: 46, color: C.lime },
+    amount: { fontFamily: Font.display, fontSize: 34, lineHeight: 46, color: C.marigold },
     amountDivider: { height: StyleSheet.hairlineWidth, backgroundColor: C.mutedOnInk, opacity: 0.4, marginVertical: 8 },
     amountTitle: { fontFamily: Font.semi, fontSize: 15, lineHeight: 22, color: C.onElevated },
     timerBox: {
@@ -355,7 +355,7 @@ const useStyles = makeStyles((C) =>
       width: 76,
       height: 76,
       borderRadius: 38,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
       alignItems: 'center',
       justifyContent: 'center',
     },

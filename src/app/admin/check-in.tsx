@@ -132,7 +132,7 @@ export default function CheckInScreen() {
           {scanning ? (
             <SmallButton title="ปิดกล้อง" onPress={() => setScanning(false)} />
           ) : (
-            <SmallButton title="เปิดกล้องสแกน QR" variant="lime" disabled={busy} onPress={openCamera} />
+            <SmallButton title="เปิดกล้องสแกน QR" variant="marigold" disabled={busy} onPress={openCamera} />
           )}
         </View>
 
@@ -171,7 +171,7 @@ export default function CheckInScreen() {
           )}
           <View style={styles.row}>
             {info.result === 'ready' && (
-              <SmallButton title="ยืนยันเช็กอิน" variant="lime" disabled={busy} onPress={() => lookup(lastTicket, true)} />
+              <SmallButton title="ยืนยันเช็กอิน" variant="marigold" disabled={busy} onPress={() => lookup(lastTicket, true)} />
             )}
             {(info.result === 'already' || info.result === 'checked_in') && b && (
               <SmallButton title="ยกเลิกเช็กอิน" variant="danger" confirm="ยืนยันยกเลิก" disabled={busy} onPress={() => undo(b.id)} />
@@ -214,7 +214,7 @@ export default function CheckInScreen() {
                 {x.checked_in_at ? (
                   <StatusPill status="paid" label={`มาแล้ว ${timeOf(x.checked_in_at)}`} />
                 ) : (
-                  <SmallButton title="เช็กอิน" variant="lime" disabled={busy} onPress={() => lookup(x.code, true)} />
+                  <SmallButton title="เช็กอิน" variant="marigold" disabled={busy} onPress={() => lookup(x.code, true)} />
                 )}
               </View>
             ))}
@@ -239,7 +239,7 @@ const useStyles = makeStyles((C) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    frame: { width: 200, height: 200, borderRadius: 24, borderWidth: 3, borderColor: C.lime },
+    frame: { width: 200, height: 200, borderRadius: 24, borderWidth: 3, borderColor: C.marigold },
     detail: { gap: 2 },
     name: { fontFamily: Font.displaySemi, fontSize: 20, lineHeight: 28, color: C.text },
     text: { fontFamily: Font.semi, fontSize: 14, lineHeight: 21, color: C.text },

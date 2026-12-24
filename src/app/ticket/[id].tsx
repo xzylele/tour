@@ -130,7 +130,7 @@ export default function TicketScreen() {
         : days === 0
           ? { big: 'วันนี้', small: 'เดินทาง', bg: C.warningBg, fg: C.warningFg }
           : days > 0
-            ? { big: `${days} วัน`, small: 'ก่อนเดินทาง', bg: C.lime, fg: C.onLime }
+            ? { big: `${days} วัน`, small: 'ก่อนเดินทาง', bg: C.marigold, fg: C.onMarigold }
             : { big: 'จบทริป', small: 'แล้ว', bg: C.track, fg: C.text };
 
   const note = booking.checkedInAt
@@ -354,7 +354,7 @@ export default function TicketScreen() {
                   accessibilityLabel={`โทรหาไกด์ ${info.guideName}`}
                   onPress={() => Linking.openURL(`tel:${info.guidePhone}`).catch(() => {})}
                   style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}>
-                  <Icon name="phone" size={16} color={C.onLime} />
+                  <Icon name="phone" size={16} color={C.onMarigold} />
                   <Text style={styles.callText}>โทร</Text>
                 </Pressable>
               )}
@@ -539,7 +539,7 @@ const useStyles = makeStyles((C) =>
     inkSmall: { fontFamily: Font.regular, fontSize: 12, lineHeight: 18, color: C.mutedOnInk },
     inkTitle: { fontFamily: Font.displaySemi, fontSize: 17, lineHeight: 25, color: C.onElevated },
     route: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    routeCode: { fontFamily: Font.display, fontSize: 28, lineHeight: 36, color: C.lime },
+    routeCode: { fontFamily: Font.display, fontSize: 28, lineHeight: 36, color: C.marigold },
     routeLine: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
     routeDash: { flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: C.mutedOnInk, opacity: 0.5 },
     alignEnd: { alignItems: 'flex-end' },
@@ -618,7 +618,7 @@ const useStyles = makeStyles((C) =>
     actionText: { fontFamily: Font.medium, fontSize: 11, color: C.text, textAlign: 'center' },
     pressed: { opacity: 0.7 },
 
-    trip: { borderRadius: 20, backgroundColor: C.limeSoft, padding: 14, gap: 10 },
+    trip: { borderRadius: 20, backgroundColor: C.marigoldSoft, padding: 14, gap: 10 },
     tripRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     tripText: { flex: 1, fontFamily: Font.medium, fontSize: 13, lineHeight: 19, color: C.text },
     callBtn: {
@@ -628,9 +628,9 @@ const useStyles = makeStyles((C) =>
       height: 44,
       paddingHorizontal: 14,
       borderRadius: 22,
-      backgroundColor: C.lime,
+      backgroundColor: C.marigold,
     },
-    callText: { fontFamily: Font.semi, fontSize: 13, color: C.onLime },
+    callText: { fontFamily: Font.semi, fontSize: 13, color: C.onMarigold },
     details: { borderRadius: 22, backgroundColor: C.surface, overflow: 'hidden' },
     detailsHead: { minHeight: 56, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     detailsTitle: { fontFamily: Font.semi, fontSize: 15, color: C.text },

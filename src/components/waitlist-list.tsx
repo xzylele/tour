@@ -38,14 +38,14 @@ export function WaitlistList() {
             onPress={() => router.push({ pathname: '/book/[id]', params: { id: w.tour_id, departure: w.departure } })}
             style={[styles.row, offered && styles.rowOffer]}>
             <View style={styles.flex}>
-              <Text style={[styles.name, offered && styles.onLime]} numberOfLines={1}>
+              <Text style={[styles.name, offered && styles.onMarigold]} numberOfLines={1}>
                 {tour?.title ?? w.tour_id}
               </Text>
-              <Text style={[styles.meta, offered && styles.onLime]}>
+              <Text style={[styles.meta, offered && styles.onMarigold]}>
                 {formatShortThaiDate(w.departure)} · {status}
               </Text>
             </View>
-            <Icon name="arrowRight" size={18} color={offered ? C.onLime : C.muted} strokeWidth={2.2} />
+            <Icon name="arrowRight" size={18} color={offered ? C.onMarigold : C.muted} strokeWidth={2.2} />
           </Pressable>
         );
       })}
@@ -66,10 +66,10 @@ const useStyles = makeStyles((C) =>
       paddingVertical: 12,
       paddingHorizontal: 16,
     },
-    rowOffer: { backgroundColor: C.lime },
+    rowOffer: { backgroundColor: C.marigold },
     flex: { flex: 1, minWidth: 0 },
     name: { fontFamily: Font.semi, fontSize: 14, color: C.text },
     meta: { fontFamily: Font.regular, fontSize: 12, lineHeight: 18, color: C.muted },
-    onLime: { color: C.onLime },
+    onMarigold: { color: C.onMarigold },
   }),
 );

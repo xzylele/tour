@@ -102,7 +102,7 @@ export default function AdminPayouts() {
                     s.readyCount > 0 ? (
                       <SmallButton
                         title="สร้างรอบโอน"
-                        variant="lime"
+                        variant="marigold"
                         confirm={`แตะอีกครั้ง: รวม ${formatBaht(s.readyAmount)}`}
                         disabled={busy !== null}
                         onPress={() => run(a.id, () => createPayout(a.id))}
@@ -186,7 +186,7 @@ function PendingPayoutCard(props: {
         <View style={styles.btn}>
           <SmallButton
             title="บันทึกว่าโอนแล้ว"
-            variant="lime"
+            variant="marigold"
             disabled={props.busy || ref.trim().length < 3}
             onPress={() => props.onPaid(ref.trim())}
           />

@@ -348,7 +348,7 @@ const useStyles = makeStyles((C) =>
     distRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     distLabel: { fontFamily: Font.medium, fontSize: 12, color: C.muted, width: 28 },
     distTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.track, overflow: 'hidden' },
-    distFill: { height: '100%', borderRadius: 4, backgroundColor: C.limeDot },
+    distFill: { height: '100%', borderRadius: 4, backgroundColor: C.marigoldDot },
     distCount: { fontFamily: Font.medium, fontSize: 12, color: C.muted, width: 24, textAlign: 'right' },
     more: { height: 44, alignItems: 'center', justifyContent: 'center' },
     moreText: { fontFamily: Font.semi, fontSize: 14, color: C.text, textDecorationLine: 'underline' },
