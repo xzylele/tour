@@ -276,7 +276,7 @@ export async function uploadTourImage(
 }
 
 /** อัปโหลดไฟล์รูปไปที่ <folder>/... คืน path และ public URL */
-async function uploadImageFile(
+export async function uploadImageFile(
   bucket: string,
   folder: string,
   file: PickedImage,
@@ -408,8 +408,12 @@ export async function removeTourImage(tourId: string, currentUrl: string | null 
 function imageError(message: string, bucket = IMAGE_BUCKET): string {
   const m = message.toLowerCase();
   const logo = bucket === LOGO_BUCKET;
-  if (m.includes('bucket not found'))
+  if (m.includes('bucket not found') && bucket !== 'review-photos')
     return `ยังไม่มีที่เก็บรูป (ยังไม่ได้รัน migration ${logo ? '20261213030000' : '20261213010000'})`;
+  if (bucket === 'review-photos' && m.includes('bucket not found'))
+    return 'ยังไม่มีที่เก็บรูปรีวิว (ยังไม่ได้รัน migration 20261223000000)';
+  if (bucket === 'review-photos' && (m.includes('row-level security') || m.includes('unauthorized') || m.includes('403')))
+    return 'แนบรูปได้เฉพาะทริปที่เดินทางแล้วและยังไม่ได้รีวิว';
   if (m.includes('row-level security') || m.includes('unauthorized') || m.includes('403'))
     return logo ? 'เปลี่ยนโลโก้ได้เฉพาะเจ้าของเอเจนซี' : 'ไม่มีสิทธิ์อัปโหลดรูปให้ทัวร์นี้';
   if (m.includes('mime') || m.includes('invalid_mime_type')) return 'รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP';

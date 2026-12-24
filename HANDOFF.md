@@ -1,7 +1,7 @@
 # TourDee: สรุปโปรเจกต์สำหรับคนหรือ AI ที่มาทำต่อ
 
 > อ่านไฟล์นี้ก่อนเริ่มงาน แล้วอ่าน `AGENTS.md` (กฎของ Expo)
-> อัปเดตล่าสุด: 2026-12-12
+> อัปเดตล่าสุด: 2026-12-24
 
 ## 1. แอปนี้คืออะไร
 
@@ -9,9 +9,9 @@
 
 | ฝ่าย | ทำอะไรได้ |
 |---|---|
-| ลูกค้า | ดูทัวร์ของทุกเอเจนซี ดูหน้าเอเจนซี กดถูกใจ จอง ชำระเงิน (จำลอง) ภายใน 30 นาที ดูทริปของฉัน ยกเลิกการจองที่ยังไม่ชำระ และรีวิวหลังเดินทาง |
-| เอเจนซี | สมัครในแอป รอแพลตฟอร์มอนุมัติ แล้วเพิ่มหรือแก้ทัวร์และรอบเดินทางของตัวเอง ดูการจองของตัวเอง ยกเลิกการจองที่ยังไม่ชำระ และดูยอดรอรับ/ประวัติการรับเงิน |
-| ผู้ดูแลแพลตฟอร์ม | อนุมัติ ไม่อนุมัติ หรือระงับเอเจนซี ตั้งค่าคอมมิชชัน ยืนยันรับเงินเอง (สำรอง) ยกเลิกหรือคืนเงิน สร้างรอบโอนเงินให้เอเจนซีและบันทึกเลขอ้างอิง ดูได้ทุกทัวร์และทุกการจอง |
+| ลูกค้า | ค้นหา (พิมพ์ภาษาคน + ตัวกรอง + แผนที่) เปรียบเทียบทัวร์ กดถูกใจ จองพร้อมบริการเสริมและรายชื่อผู้เดินทาง ใช้โค้ดส่วนลด/เครดิต เข้าคิวรอรอบที่เต็ม ชำระเงิน (จำลอง) ภายใน 30 นาที ตั๋ว QR ยกเลิก/คืนเงินตามนโยบาย แชทกับเอเจนซี รีวิวพร้อมรูป ชวนเพื่อน ระดับสมาชิก บัตรของขวัญ |
+| เอเจนซี | สมัครในแอป รอแพลตฟอร์มอนุมัติ แล้วจัดการทัวร์ รูป รอบเดินทาง นัดพบ/ไกด์ ดีล โค้ดส่วนลด บริการเสริม ดูการจอง (ส่งออก CSV) เช็กอินด้วย QR ตอบแชทและรีวิว ดูรายงานยอดขายและยอดรอรับ ชวนพนักงาน/โอนสิทธิ์เจ้าของ |
+| ผู้ดูแลแพลตฟอร์ม | อนุมัติ ไม่อนุมัติ หรือระงับเอเจนซี ตั้งค่าคอมมิชชัน ยืนยันรับเงินเอง (สำรอง) ยกเลิกหรือคืนเงิน สร้างรอบโอนเงินให้เอเจนซีและบันทึกเลขอ้างอิง ซ่อนรีวิว/เอารูปรีวิวออก ดูได้ทุกทัวร์และทุกการจอง (ยกเว้นข้อความแชท) |
 
 ### การตัดสินใจทางธุรกิจ (เจ้าของโปรเจกต์เลือกแล้ว ห้ามเปลี่ยนเอง)
 - **ลูกค้าจ่ายเงินให้แพลตฟอร์ม** แพลตฟอร์มหักค่าคอมมิชชัน แล้วโอนส่วนที่เหลือให้เอเจนซี
@@ -116,6 +116,34 @@ src/
   lib/referral.ts             # แนะนำเพื่อน: โค้ด, ใส่โค้ด, เครดิตคงเหลือ, สูตรเพดานเครดิต
   lib/membership.ts           # ระดับสมาชิก: ข้อมูลระดับ, สีประจำระดับ, ความคืบหน้า, ประมาณเครดิตคืน
   lib/gift.ts                 # บัตรของขวัญ: ซื้อ/จ่าย/รับ, ลายบัตร, แยกเครดิตโปรโมชัน/บัตร
+  lib/review-photos.ts        # รูปรีวิว: อัปโหลด/ลบ, URL จาก path
+  app/chats.tsx               # รายการห้องแชทของลูกค้า
+  app/admin/inbox.tsx         # ข้อความลูกค้า (หลังบ้านเอเจนซี)
+  app/invite.tsx              # แนะนำเพื่อน: โค้ด แชร์ ใส่โค้ด ประวัติเครดิต
+  app/membership.tsx          # ระดับสมาชิกและประวัติเครดิตคืน
+  app/gifts/index.tsx         # บัตรของขวัญ: รับบัตรด้วยโค้ด + บัตรที่ซื้อ/ได้รับ
+  app/gifts/new.tsx           # ซื้อบัตรของขวัญ (มูลค่า ลาย ข้อความ)
+  app/gifts/[id].tsx          # ชำระ (จำลอง) แชร์ หรือยกเลิกบัตร
+  app/travellers/[id].tsx     # แก้รายชื่อผู้เดินทางของการจอง
+  components/icon.tsx         # ไอคอน SVG ทั้งแอป (`IconName`)
+  components/primary-button.tsx # ปุ่มหลัก variant primary / ink / lime / muted
+  components/step-bar.tsx     # แถบขั้นตอนจอง กรอกข้อมูล → ชำระเงิน → รับตั๋ว
+  components/app-tabs.tsx     # แถบเมนูล่าง 4 ปุ่ม + useTabBarSpace()
+  components/tour-list-item.tsx # แถวผลค้นหา (หัวใจ + ช่องติ๊ก "เทียบ")
+  components/tour-hero-card.tsx # การ์ดทัวร์ใหญ่ (หน้าแรก, หน้าเอเจนซี)
+  components/scene.tsx        # รูปทัวร์ + ภาพวิว SVG ระหว่างโหลด
+  components/chat-list.tsx    # รายการห้องแชท (ใช้ทั้งลูกค้าและเอเจนซี)
+  components/traveller-form.tsx # ฟอร์มผู้เดินทางรายคน
+  components/addons-editor.tsx # หลังบ้าน: บริการเสริมของทัวร์
+  components/tier-card.tsx    # การ์ดระดับสมาชิก
+  components/gift-card.tsx    # หน้าตาบัตรของขวัญ
+  components/animated-icon.tsx # splash ตอนเปิดแอป (มีไฟล์ .web แยก)
+  hooks/use-travellers.ts, use-booking-addons.ts, use-membership.ts, use-unread-chats.ts # โหลดข้อมูลใหม่ทุกครั้งที่กลับมาที่หน้า
+  components/review-photos.tsx # แถวรูปย่อ + โปรแกรมดูรูปเต็มจอ
+  app/passport.tsx            # พาสปอร์ตนักเดินทาง: การ์ดแสตมป์ แผนที่ที่เคยไป เหรียญ ปุ่มแชร์
+  components/passport-stamp.tsx # แสตมป์วงกลม 1 ดวง
+  lib/passport.ts             # แสตมป์ สถิติ และเหรียญ คำนวณจากการจองที่เช็กอินแล้ว
+  lib/share-image.ts          # จับภาพ View แล้วแชร์เป็น PNG (มือถือ) / share-image.web.ts แชร์เป็นข้อความหรือคัดลอก (เว็บ)
   components/charts.tsx      # กราฟแบบ View ล้วน: StackedBarChart (แตะแท่งดูตัวเลข), HBarList, StatTile; สีผ่าน validator แล้วทั้ง 2 โหมด
   components/push-prompt.tsx # การ์ดเปิดการแจ้งเตือน (บัญชี, กล่องแจ้งเตือน, หลังชำระเงินแบบ compact)
   lib/notifications.ts       # push token (expo-notifications), กล่องแจ้งเตือน, เหตุผลที่เครื่องรับ push ไม่ได้
@@ -145,8 +173,10 @@ supabase/
 | `20261212020000_admin.sql` | ตาราง `admins`, ฟังก์ชัน `is_admin()` และ `admin_set_booking_status` |
 | `20261212030000_tour_images.sql` | คอลัมน์ `tours.image_url` |
 | `20261212040000_agencies.sql` | ตาราง `agencies`, `agency_private` และ `agency_members`, คอลัมน์ `tours.agency_id`, คอลัมน์ `bookings.agency_id/commission_rate/commission/agency_payout`, ฟังก์ชัน `apply_agency` และ `admin_review_agency`, และ RLS ตามเอเจนซี |
+| `20261212050000_payments_payouts_reviews.sql` | ให้ anon เรียก `is_admin()` ได้, คอลัมน์ `bookings.payment_due_at/paid_at/payment_method/payout_id`, ตาราง `payments`, `payouts` และ `reviews`, ฟังก์ชัน `mock_pay_booking`, `release_expired_bookings`, `admin_create_payout`, `admin_mark_payout_paid`, `submit_review`, และ `create_booking`/`admin_set_booking_status` เวอร์ชันใหม่ |
 | `20261213000000_tickets_deals.sql` | `bookings.ticket_token/checked_in_at/checked_in_by/discount_pct/original_total`, `tour_departures.deal_pct/deal_until`, ฟังก์ชัน `bkk_today`, `agency_check_in`, `agency_undo_check_in`, `agency_set_deal` และ `create_booking` ที่หักดีล |
 | `20261213010000_refunds_agency_tools.sql` | pg_cron `release-expired-bookings` ทุก 5 นาที, `agencies.cancel_policy`, `bookings.refund_amount/refund_pct/refunded_at/cancelled_by`, `payments.kind`, ฟังก์ชัน `refund_pct`, `cancel_paid_booking`, `admin_set_booking_status` (ยกเลิกที่จ่ายแล้ว = คืนเต็ม) และ `admin_create_payout` (รวมส่วนที่ไม่คืน), `is_agency_owner` + แก้ข้อมูลเอเจนซีได้เฉพาะเจ้าของ, ตาราง `agency_invites` + `agency_create_invite/agency_revoke_invite/accept_agency_invite/agency_list_members/agency_remove_member`, `agency_public_profile` (เปิดเลขใบอนุญาต), bucket `tour-images` + policy |
+| `20261213020000_reviews_sales_notifications.sql` | `reviews.reply/replied_at/replied_by/hidden/hidden_reason` + policy ซ่อนรีวิว, `refresh_tour_rating` (ไม่นับรีวิวที่ซ่อน), `submit_review` ใหม่, ตาราง `review_reports` + `report_review`, `agency_reply_review`, `admin_moderate_review`; `sales_report`; ตาราง `app_settings`, `notifications`, `push_tokens` + `register_push_token/unregister_push_token/mark_notifications_read/claim_notifications`, trigger `bookings_notify`, pg_net `dispatch_notifications`, pg_cron `trip-reminders` (09:00 ไทย) และ `dispatch-notifications` (ทุกนาที) |
 | `20261213030000_agency_logo_gallery_owner.sql` | `agencies.logo_url` + bucket `agency-logos` (2 MB, เขียนได้เฉพาะเจ้าของผ่าน `can_edit_agency_files`) + `agency_set_logo`, `agency_public_profile` มีโลโก้, `tours.gallery text[]` (สูงสุด 8, ไฟล์ใน `tour-images/<tour_id>/`), `agency_transfer_ownership` (เจ้าของ ↔ พนักงาน + แจ้งเตือน ต้องรันหลังไฟล์ 0200 เพราะใช้ `notify`) |
 | `20261215000000_tour_coords.sql` | `tours.lat` / `tours.lng` (+ check ช่วงค่า) และเติมพิกัดทัวร์ตัวอย่าง 42 ทัวร์ (ไม่ทับค่าที่ตั้งไว้แล้ว) รันซ้ำได้ |
 | `20261215010000_waitlist_price_alerts.sql` | คิวรอที่นั่ง: ตาราง `waitlist`, `tour_departures.seats_held`, `join_waitlist` / `leave_waitlist` / `my_waitlist`, `process_waitlist` + trigger + cron `expire-waitlist-offers`, `create_booking` ใหม่ (ห้ามจองที่ที่กันไว้) และ trigger แจ้งเตือนราคาลดให้คนที่กดหัวใจ |
@@ -155,13 +185,16 @@ supabase/
 | `20261217000000_chat.sql` | แชท: ตาราง `conversations`, `messages`, RPC `start_conversation`, `send_message`, `mark_conversation_read`, เพิ่มเข้า Realtime |
 | `20261218000000_booking_travellers.sql` | ข้อมูลผู้เดินทางรายคน: ตาราง `booking_travellers`, RPC `set_booking_travellers` |
 | `20261219000000_tour_addons.sql` | บริการเสริม: ตาราง `tour_addons`, `booking_addons`, RPC `agency_save_addon`, `agency_delete_addon`, `create_booking` รับ `p_addons` |
-| `20261222000000_gift_cards.sql` | บัตรของขวัญ: `gift_cards`, `gift_redeem_attempts`, `bookings.gift_used`, `wallet_entries.gift_card_id`, RPC `create_gift_card`, `mock_pay_gift_card`, `cancel_gift_card`, `redeem_gift_card`, `my_wallet`, แก้ `create_booking`/`bookings_credit_return`/`grant_tier_cashback` |
-| `20261221000000_membership_tiers.sql` | ระดับสมาชิก: `membership_settings`, `membership_tier`, `my_membership` (ให้เครดิตคืนที่ค้าง), trigger ดึงเครดิตคืนเมื่อยกเลิก, เพิ่ม reason ใน `wallet_entries` |
 | `20261220000000_referrals_credit.sql` | แนะนำเพื่อน: `referral_codes`, `referrals`, `wallet_entries`, `bookings.credit_used`, RPC `my_referral`, `apply_referral_code`, triggers ให้รางวัล/คืนเครดิต/ปรับยอดเงินจริง, `create_booking` รับ `p_use_credit` |
-| `20261213020000_reviews_sales_notifications.sql` | `reviews.reply/replied_at/replied_by/hidden/hidden_reason` + policy ซ่อนรีวิว, `refresh_tour_rating` (ไม่นับรีวิวที่ซ่อน), `submit_review` ใหม่, ตาราง `review_reports` + `report_review`, `agency_reply_review`, `admin_moderate_review`; `sales_report`; ตาราง `app_settings`, `notifications`, `push_tokens` + `register_push_token/unregister_push_token/mark_notifications_read/claim_notifications`, trigger `bookings_notify`, pg_net `dispatch_notifications`, pg_cron `trip-reminders` (09:00 ไทย) และ `dispatch-notifications` (ทุกนาที) |
-| `20261212050000_payments_payouts_reviews.sql` | ให้ anon เรียก `is_admin()` ได้, คอลัมน์ `bookings.payment_due_at/paid_at/payment_method/payout_id`, ตาราง `payments`, `payouts` และ `reviews`, ฟังก์ชัน `mock_pay_booking`, `release_expired_bookings`, `admin_create_payout`, `admin_mark_payout_paid`, `submit_review`, และ `create_booking`/`admin_set_booking_status` เวอร์ชันใหม่ |
+| `20261221000000_membership_tiers.sql` | ระดับสมาชิก: `membership_settings`, `membership_tier`, `my_membership` (ให้เครดิตคืนที่ค้าง), trigger ดึงเครดิตคืนเมื่อยกเลิก, เพิ่ม reason ใน `wallet_entries` |
+| `20261222000000_gift_cards.sql` | บัตรของขวัญ: `gift_cards`, `gift_redeem_attempts`, `bookings.gift_used`, `wallet_entries.gift_card_id`, RPC `create_gift_card`, `mock_pay_gift_card`, `cancel_gift_card`, `redeem_gift_card`, `my_wallet`, แก้ `create_booking`/`bookings_credit_return`/`grant_tier_cashback` |
+| `20261223000000_review_photos.sql` | รีวิวพร้อมรูป: `reviews.photos text[]` (≤5, เก็บ path), bucket `review-photos` (5 MB) + `can_upload_review_photo`, `submit_review` 4 พารามิเตอร์ (`p_photos`), เหตุผลรายงาน `bad_photo`, `admin_moderate_review` action `remove_photos` |
 
-**สถานะล่าสุดที่ตรวจได้ (2026-12-15):** รันครบถึงไฟล์ 20261215020000 แล้ว (โค้ดส่วนลด: คนนอกอ่าน `promo_codes` ไม่ได้, `bookings.promo_*` มีแล้ว, `check_promo` / `promo_usage` / `create_booking` ทั้งแบบมีและไม่มี `p_promo` ปฏิเสธคนที่ไม่ได้ล็อกอินถูกต้อง, `promo_validate` เรียกจากภายนอกไม่ได้) (ตรวจ 2026-12-15: `tours.lat/lng` ครบ 42 ทัวร์, `tour_departures.seats_held` และตาราง `waitlist` มีแล้ว, ฟังก์ชันคิวรอปฏิเสธคนที่ไม่ได้ล็อกอินถูกต้อง, `process_waitlist` เรียกจากภายนอกไม่ได้) ไฟล์ก่อนหน้า ตรวจด้วย publishable key: คอลัมน์ `tours.gallery`, `agencies.logo_url`, `reviews.reply/hidden`, ตาราง `notifications`, bucket `agency-logos` มีแล้ว และฟังก์ชัน `sales_report`/`report_review`/`agency_transfer_ownership` ปฏิเสธ anon ถูกต้อง ยังไม่ได้ทดสอบการใช้งานจริงด้วยบัญชีเอเจนซี (คืนเงิน เชิญพนักงาน อัปโหลดรูป/โลโก้ โอนสิทธิ์ แจ้งเตือน) และยังไม่ได้ตั้งค่า Edge Function / Resend / `functions_url` / `eas init` ให้ตรวจก่อนทุกครั้งที่เพิ่มไฟล์ใหม่ รันถึง 20261216000000 แล้ว (ตรวจด้วย public key: คอลัมน์ใหม่มีครบ, anon อ่าน `departure_guides` และเรียก `agency_set_departure_info` ไม่ได้) รันถึง 20261217000000 (แชท) แล้ว (ตรวจด้วย public key: anon อ่าน `conversations`/`messages` และเรียก RPC แชทไม่ได้) รันถึง 20261218000000 (ผู้เดินทาง) แล้ว (ตรวจด้วย public key: anon อ่าน `booking_travellers` และเรียก `set_booking_travellers` ไม่ได้) รันถึง 20261219000000 (บริการเสริม) แล้ว (ตรวจด้วย public key: anon อ่าน `tour_addons` ได้ (200), อ่าน `booking_addons` และเรียก RPC เอเจนซีไม่ได้, `create_booking` แบบ 6/7/8 พารามิเตอร์หาเจอทั้งหมด ไม่ชนกัน) รันถึง 20261220000000 (แนะนำเพื่อน) แล้ว (ตรวจด้วย public key: anon อ่าน `referral_codes`/`referrals`/`wallet_entries` และเรียก `my_referral`/`apply_referral_code`/`wallet_balance` ไม่ได้, `referral_settings` คืนค่า 200/200/20%/100, `bookings.credit_used` มีแล้ว, `create_booking` แบบ 6/7/8/9 พารามิเตอร์หาเจอทั้งหมด) รันถึง 20261221000000 (ระดับสมาชิก) แล้ว (ตรวจด้วย public key: `membership_tier` คืนระดับถูกทั้งเกณฑ์ทริปและยอดใช้จ่าย, anon เรียก `my_membership`/`grant_tier_cashback` และอ่าน `wallet_entries` ไม่ได้) รันถึง 20261222000000 (บัตรของขวัญ) แล้ว (ตรวจด้วย public key: anon อ่าน `gift_cards`/`gift_redeem_attempts` และเรียก RPC บัตรทุกตัว + `my_wallet` ไม่ได้, `bookings.gift_used` มีแล้ว, `create_booking` ยังหาเจอทั้งแบบเก่าและแบบใช้เครดิต)
+**สถานะฐานข้อมูล (ตรวจล่าสุด 2026-12-24):** รันครบทุกไฟล์ถึง `20261223000000_review_photos.sql` แล้ว
+- หลังรันแต่ละไฟล์ ตรวจด้วย publishable key (แบบไม่ล็อกอิน) ว่าคอลัมน์/ตาราง/bucket ใหม่มีจริง และ RPC ที่ต้องล็อกอินปฏิเสธ anon ถูกต้อง ทุกไฟล์ผ่าน
+- `create_booking` ปัจจุบันมีลายเซ็นเดียว 9 พารามิเตอร์ (พารามิเตอร์ท้ายมีค่าเริ่มต้น แอปเก่าที่ส่งน้อยกว่ายังเรียกได้) `submit_review` มี 4 พารามิเตอร์ (`p_photos` มีค่าเริ่มต้น)
+- **ยังไม่เคยทดสอบด้วยบัญชีจริงที่ล็อกอิน** ทุกระบบตั้งแต่คืนเงิน เชิญพนักงาน อัปโหลดรูป/โลโก้ คิวรอ แชท ผู้เดินทาง บริการเสริม เครดิต ระดับสมาชิก บัตรของขวัญ และรูปรีวิว (ดูรายการทดสอบหัวข้อ 8)
+- ยังไม่ได้ตั้งค่า Edge Function / Resend / `functions_url` / `eas init` (push และอีเมลจึงยังไม่ส่ง แต่แจ้งเตือนในแอปใช้ได้)
 
 > **บั๊กที่แก้ในไฟล์ 0500:** policy อ่านตาราง `agencies` เรียก `is_admin()` แต่ anon ไม่มีสิทธิ์เรียก ผู้ใช้ที่ยังไม่ล็อกอินจึงดึงทัวร์พร้อมชื่อเอเจนซีไม่ได้ (error `permission denied for function is_admin`) ถ้าเขียน policy ที่เปิดให้ `anon` ต้องแน่ใจว่าทุกฟังก์ชันที่ policy เรียก `grant execute ... to anon` แล้ว
 >
@@ -231,6 +264,21 @@ on conflict do nothing;
 ### เปรียบเทียบทัวร์
 - หน้าทัวร์มีปุ่ม "⇄ เปรียบเทียบ" (สูงสุด 3 ทัวร์ เก็บในหน่วยความจำ `src/store/compare.ts` ปิดแอปแล้วหาย) หน้าค้นหามีแถบลอย "เปรียบเทียบ n/3" ไปหน้า `/compare`
 - ตารางเทียบ: ราคาเริ่มต้น (หลังดีล), ระยะเวลา, คะแนนรีวิว, ดีลไฟไหม้, รอบที่เปิดจอง/ที่ว่าง, นโยบายยกเลิก (ดึงจาก `agency_public_profile`), จองได้ต่อครั้ง, ที่เที่ยว, เอเจนซี, ไฮไลต์ ช่องที่ดีที่สุดมีป้าย "ถูกสุด / คะแนนสูงสุด / สั้นสุด" (ไม่ใช้สีอย่างเดียว)
+
+### พาสปอร์ตนักเดินทาง
+- `/passport` เข้าจากหน้าบัญชี และปุ่มในตั๋วที่เช็กอินแล้ว **ไม่มีตารางหรือ migration** คำนวณในแอปจาก `bookings` ที่ชำระแล้วและมี `checked_in_at` (`lib/passport.ts`) เอเจนซียกเลิกเช็กอิน = แสตมป์หาย
+- 1 การจอง = 1 แสตมป์ สีและไอคอนตามหมวดทัวร์ เหรียญ 8 แบบ ไม่มีรางวัลเป็นเงิน ถ้าจะผูกเครดิตกับเหรียญต้องย้ายไปคำนวณที่ฐานข้อมูล
+- ทัวร์ที่เลิกเผยแพร่: ลูกค้าอ่านข้อมูลทัวร์ไม่ได้ (RLS) จึงแสดงเป็น "ทริปที่ผ่านมา" ไม่นับหมวดและไม่ขึ้นแผนที่
+- แชร์: มือถือจับภาพการ์ดด้วย `react-native-view-shot` + `expo-sharing` เว็บแชร์เป็นข้อความ (ถ้าจะแชร์รูปบนเว็บต้องเพิ่ม `html2canvas-pro`) การ์ดนี้ห้ามใส่ชื่อ อีเมล หรือเลขที่จอง
+
+### รีวิวพร้อมรูป
+- หน้าเขียนรีวิวแนบรูปได้ 5 รูป อัปโหลดทันทีที่เลือก (bucket `review-photos` ที่ `<user_id>/<booking_id>/<ไฟล์>`) อัปโหลดได้เฉพาะการจองของตัวเองที่ชำระแล้ว ถึงวันเดินทางแล้ว และยังไม่รีวิว แล้วค่อยส่ง path ไปกับ `submit_review` ซึ่งตรวจว่าไฟล์อยู่ในโฟลเดอร์ของการจองนั้นจริง
+- `reviews.photos` เก็บ path ไม่ใช่ URL (ไม่ผูกกับโดเมน Supabase) แอปสร้าง URL ด้วย `reviewPhotoUrl()`
+- หน้าทัวร์: แถว "รูปจากนักเดินทางจริง" แตะดูเต็มจอ, ตัวกรอง "มีรูป" (แสดงเมื่อมีทั้งรีวิวที่มีและไม่มีรูป) ใต้รีวิวแต่ละอันมีรูปย่อ
+- รายงาน "รูปไม่เหมาะสม" (เลือกได้เฉพาะรีวิวที่มีรูป) ผู้ดูแลกด "เอารูปออก" = ล้าง `photos` แต่เก็บข้อความและคะแนน ไฟล์ยังค้างใน bucket ต้องลบเองที่ Dashboard → Storage (Supabase ไม่ให้ลบไฟล์ด้วย SQL)
+- รูปที่อัปโหลดแล้วแต่ไม่ได้กดส่งรีวิว (ปิดหน้าไปก่อน) ค้างในโฟลเดอร์ของการจองนั้น ยังไม่มีงานลบอัตโนมัติ
+- ยังไม่มี: เพิ่มรูปหลังส่งรีวิวแล้ว, ย่อรูปก่อนอัปโหลด (ตอนนี้ใช้ quality 0.7, จำกัด 5 MB ถ้าจะย่อขนาดต้องเพิ่ม `expo-image-manipulator`)
+- แอปไม่พังถ้ายังไม่รัน migration: อ่านรีวิวลองคอลัมน์ `photos` ก่อน ไม่ได้ก็ใช้ชุดเดิม ส่งรีวิวไม่มีรูปไม่ส่ง `p_photos`
 
 ### บัตรของขวัญ
 - ตาราง `gift_cards` (฿500-20,000 ลงท้าย 00, ลาย sea/mountain/city, ชื่อผู้รับ, ข้อความ) ผู้ซื้อเห็นบัตรของตัวเองรวมโค้ด ผู้รับเห็นบัตรที่รับแล้ว เขียนผ่าน RPC เท่านั้น
@@ -351,7 +399,8 @@ on conflict do nothing;
   - ใน Supabase ต้องใส่ `{{ .Token }}` ในเทมเพลตอีเมล "Reset Password"
   - การแก้เทมเพลตต้องตั้ง custom SMTP ก่อน (ใช้ Resend: `smtp.resend.com:465`, user `resend`)
 - **บน Windows ใน PowerShell:** `R` เป็น alias ของ `Invoke-History` ห้ามตั้งชื่อฟังก์ชันว่า `R` และ path ที่มี `[id]` ต้องใช้ `-LiteralPath`
-- โฟลเดอร์นี้ **ไม่ใช่ git repo**
+- **Git:** repo อยู่ที่ GitHub `xzylele/tour` branch หลัก `main` (มีแค่ commit แรก) งานทั้งหมดหลังจากนั้นอยู่ใน branch `feature/rewards-chat-redesign` (commit `39f828e` + งานรีวิวพร้อมรูป/README ที่ยังไม่ได้ commit ณ 2026-12-24) ยังไม่ได้เปิด PR เข้า `main` เครื่องนี้ไม่มี GitHub CLI (`gh`) ต้องเปิด PR ในเว็บ
+- ห้าม commit `.env.local` (อยู่ใน gitignore แล้ว) และอย่าใส่ URL/ref โปรเจกต์ Supabase จริงในไฟล์ที่ commit ใช้ `<project-ref>` แทน
 
 ## 8. งานที่ยังไม่ได้ทำ (เรียงตามความสำคัญ)
 
@@ -366,7 +415,9 @@ on conflict do nothing;
 9. **ทดสอบแนะนำเพื่อน** หลังรัน migration 20261220000000 (ต้องใช้ 2 บัญชี, บัญชี B ต้องยังไม่เคยจ่ายเงินจอง): A เปิด บัญชี → แนะนำเพื่อน คัดโค้ด → B ใส่โค้ด ได้ ฿200 → B จองโดยติ๊ก "ใช้เครดิต" เช็กยอดหน้าชำระเงิน → สแกนเช็กอินตั๋วของ B → A ได้ ฿200 ลองยกเลิกการจองที่ใช้เครดิตแล้วดูว่าเครดิตกลับมา
 10. **ทดสอบระดับสมาชิก** หลังรัน migration 20261221000000: เปิดหน้าบัญชีต้องเห็นการ์ดระดับ → กดเข้า `/membership` → ถ้ามีการจองชำระแล้วที่วันเดินทางผ่านไปแล้ว (ตั้งแต่ 2026-12-17) ต้องได้เครดิตคืนและมีแถบเขียว "ได้รับเครดิตคืน"
 11. **ทดสอบบัตรของขวัญ** หลังรัน migration 20261222000000: A บัญชี → บัตรของขวัญ → ส่งบัตร ฿1,000 → ชำระ (จำลอง) → แชร์โค้ด → B ใส่โค้ด → B จองทัวร์ ติ๊กใช้เครดิต ยอดควรลดได้เกิน 20% → ยกเลิกการจองแล้วเครดิตบัตรต้องกลับมา
-12. **ทดสอบให้ครบทั้งรอบบน Supabase จริง** (ยังไม่เคยทดสอบ): สมัครเอเจนซี → อนุมัติ → เพิ่มทัวร์และรอบ → ลูกค้าจอง → ชำระ (จำลอง) → ตรวจคอมมิชชัน → หลังวันเดินทาง: รีวิว และสร้างรอบโอน → บันทึกว่าโอนแล้ว
+12. **ทดสอบรีวิวพร้อมรูป** หลังรัน migration 20261223000000: เปิดการจองที่เดินทางแล้ว → รีวิวทริปนี้ → เพิ่มรูป 2 รูป ลบ 1 รูป → ส่ง → หน้าทัวร์ต้องเห็นแถวรูปและตัวกรอง "มีรูป" → บัญชีอื่นรายงาน "รูปไม่เหมาะสม" → ผู้ดูแลกด "เอารูปออก"
+13. **ทดสอบพาสปอร์ตบนมือถือจริง** (ลองแล้วเฉพาะเว็บด้วยข้อมูลตัวอย่าง): เช็กอินตั๋ว → ตั๋วมีปุ่ม "ได้แสตมป์แล้ว" → เปิดพาสปอร์ต → กด "แชร์พาสปอร์ต" ต้องได้รูปการ์ด ทั้ง iOS และ Android (ถ้าใช้ development build ต้อง build ใหม่ เพราะเพิ่ม native module)
+14. **ทดสอบให้ครบทั้งรอบบน Supabase จริง** (ยังไม่เคยทดสอบ): สมัครเอเจนซี → อนุมัติ → เพิ่มทัวร์และรอบ → ลูกค้าจอง → ชำระ (จำลอง) → ตรวจคอมมิชชัน → หลังวันเดินทาง: รีวิว และสร้างรอบโอน → บันทึกว่าโอนแล้ว
 
 ## 9. ก่อนส่งงานทุกครั้ง
 
@@ -375,4 +426,4 @@ on conflict do nothing;
 - [ ] ลองในเบราว์เซอร์ที่ `http://localhost:8081` ขนาดมือถือ (390×844) ทั้งโหมดสว่างและมืด
 - [ ] ถ้าแก้ฐานข้อมูล ให้เพิ่มไฟล์ migration ใหม่ (ไม่แก้ไฟล์เดิมที่รันไปแล้ว) และบอกเจ้าของโปรเจกต์ว่าต้องรันไฟล์ไหน
 - [ ] ไม่ใส่ secret key ในโค้ด และไม่ส่งอีเมลหรือข้อความจริงระหว่างทดสอบ
-- [ ] อัปเดตไฟล์นี้ (หัวข้อ 5 และ 8) ถ้าโครงสร้างหรือสถานะเปลี่ยน
+- [ ] อัปเดตไฟล์นี้ (หัวข้อ 4, 5 และ 8) ถ้าโครงสร้างหรือสถานะเปลี่ยน และอัปเดต `README.md` ถ้าเพิ่มฟีเจอร์ที่ผู้ใช้เห็น

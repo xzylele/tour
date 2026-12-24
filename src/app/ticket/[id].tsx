@@ -299,6 +299,10 @@ export default function TicketScreen() {
         </View>
       </View>
 
+      {paid && booking.checkedInAt ? (
+        <PrimaryButton title="ได้แสตมป์แล้ว ดูพาสปอร์ต" variant="primary" arrow onPress={() => router.push('/passport')} />
+      ) : null}
+
       {/* ปุ่มลัด */}
       <View style={styles.actions}>
         {actions.map((a) => (

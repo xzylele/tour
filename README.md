@@ -1,56 +1,94 @@
-# Welcome to your Expo app 👋
+# TourDee
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+แอปมือถือรวมทัวร์จากหลายเอเจนซี (marketplace) ลูกค้าค้นหา จอง และจ่ายเงินได้ในแอปเดียว ข้อความในแอปเป็นภาษาไทยทั้งหมด
+แพลตฟอร์มรับเงินจากลูกค้า หักค่าคอมมิชชัน แล้วโอนให้เอเจนซีหลังวันเดินทาง
 
-## Get started
+- **เทคโนโลยี:** Expo SDK 58 (React Native, Expo Router) + Supabase (Postgres, Auth, Storage, Realtime)
+- **รองรับ:** iOS, Android และเว็บ ทั้งโหมดสว่างและมืด
 
-1. Install dependencies
+> **ระบบชำระเงินยังเป็นแบบจำลอง** ไม่มีการตัดเงินจริง ต้องต่อผู้ให้บริการชำระเงินจริงก่อนเปิดขาย
 
+ถ้าจะแก้โค้ดต่อ อ่าน [`HANDOFF.md`](HANDOFF.md) ก่อน ในนั้นมีโครงสร้างฐานข้อมูล สิทธิ์ แนวทางเขียนโค้ด และกับดักที่เจอแล้ว
+
+## ทำอะไรได้บ้าง
+
+| ฝ่าย | ฟีเจอร์ |
+|---|---|
+| ลูกค้า | ค้นหาแบบพิมพ์ภาษาคน (เช่น “ทะเล 3 วัน ไม่เกิน 8000”) ตัวกรอง แผนที่ทัวร์ เปรียบเทียบทัวร์ได้สูงสุด 3 ทัวร์ และบันทึกทัวร์ที่ชอบ |
+| | จองพร้อมบริการเสริมและข้อมูลผู้เดินทางรายคน ใช้โค้ดส่วนลด ดีลไฟไหม้ และคิวรอที่นั่งเมื่อรอบเต็ม |
+| | ตั๋ว QR พร้อมจุดนัดพบ ไกด์ อากาศ ลงปฏิทิน และนำทาง |
+| | ยกเลิกและคืนเงินตามนโยบายของเอเจนซี แชทกับเอเจนซี และรีวิวพร้อมรูป |
+| | พาสปอร์ตนักเดินทาง: เช็กอินแล้วได้แสตมป์ แผนที่ที่เคยไป เหรียญ และแชร์การ์ดเป็นรูป (บนเว็บแชร์เป็นข้อความ) |
+| | ชวนเพื่อนรับเครดิต ระดับสมาชิกพร้อมเครดิตคืน และบัตรของขวัญ |
+| เอเจนซี | สมัครในแอป รอแพลตฟอร์มอนุมัติ จัดการทัวร์ รูป รอบเดินทาง ดีล โค้ดส่วนลด และบริการเสริม |
+| | ดูการจองและดาวน์โหลดรายชื่อเป็น CSV สแกน QR เช็กอินหน้างาน ตอบแชทและรีวิว ดูรายงานยอดขายและยอดโอน ชวนพนักงานเข้าทีม |
+| ผู้ดูแลแพลตฟอร์ม | อนุมัติหรือระงับเอเจนซี ตั้งค่าคอมมิชชัน จัดการรีวิวและรูปที่ถูกรายงาน สร้างรอบโอนเงินให้เอเจนซี และดูรายงานรวมทั้งแพลตฟอร์ม |
+
+## เริ่มใช้งาน
+
+ต้องมี Node 22 ขึ้นไป โปรเจกต์นี้ใช้ npm
+
+1. ติดตั้งแพ็กเกจ
    ```bash
    npm install
    ```
-
-2. Start the app
-
+2. สร้างไฟล์ `.env.local` จาก `.env.example` แล้วใส่ค่าจาก Supabase (Project Settings → API Keys)
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
+   ```
+   **ใช้ publishable key เท่านั้น** ห้ามใส่ secret หรือ service_role key เพราะค่าที่ขึ้นต้นด้วย `EXPO_PUBLIC_` ถูกฝังไปกับแอป
+   ถ้าไม่ตั้งค่า แอปจะเปิดแบบออฟไลน์ ใช้ทัวร์และการจองตัวอย่างในเครื่อง
+3. เปิดแอป
    ```bash
    npx expo start
    ```
+   กด `w` เพื่อเปิดในเบราว์เซอร์ หรือสแกน QR ด้วย Expo Go
 
-In the output, you'll find options to open the app in a
+## ตั้งค่าฐานข้อมูล
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+รันไฟล์ใน [`supabase/migrations/`](supabase/migrations) **ตามลำดับชื่อไฟล์** ที่ Supabase Dashboard → SQL Editor ทุกไฟล์รันซ้ำได้
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+ถ้าต้องการข้อมูลตัวอย่าง (เอเจนซี 6 เจ้า ทัวร์ 42 ทัวร์) ให้รัน [`supabase/seed/tours.sql`](supabase/seed/tours.sql) ต่อ
+**ระวัง:** seed เขียนทับคะแนนรีวิวด้วยค่าตัวอย่าง อย่ารันซ้ำหลังมีรีวิวจริง
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+ตั้งผู้ดูแลแพลตฟอร์ม:
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'อีเมลผู้ดูแล'
+on conflict do nothing;
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+**แจ้งเตือนแบบ push และอีเมลไม่จำเป็นต่อการใช้งาน** ถ้ายังไม่ตั้งค่า แจ้งเตือนยังขึ้นในกล่องแจ้งเตือนในแอปตามปกติ
+ถ้าจะเปิดใช้ ต้อง deploy Edge Function `send-notifications` ตั้ง secret ของ Resend และรัน `eas init` (ดูขั้นตอนใน HANDOFF หัวข้อ “แจ้งเตือน”)
 
-### Other setup steps
+## คำสั่งที่ใช้บ่อย
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx expo start          # เปิด dev server
+npx tsc --noEmit        # ตรวจ type
+npx expo lint           # ตรวจ lint
+npx expo install <pkg>  # ติดตั้งแพ็กเกจ ให้ได้เวอร์ชันที่เข้ากับ SDK (ห้ามใช้ npm install <pkg>)
+```
 
-## Learn more
+ต้องผ่านทั้ง `tsc` และ `lint` ก่อนส่งงานทุกครั้ง
 
-To learn more about developing your project with Expo, look at the following resources:
+## โครงสร้างโดยย่อ
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+src/app/          หน้าจอทั้งหมด (Expo Router: 1 ไฟล์ = 1 หน้า)
+  (tabs)/         แถบล่าง: หน้าแรก ค้นหา ทริปของฉัน บัญชี
+  admin/          หลังบ้านของเอเจนซีและผู้ดูแลแพลตฟอร์ม
+src/components/   ชิ้นส่วน UI ที่ใช้ซ้ำ
+src/lib/          ฟังก์ชันเรียกฐานข้อมูลและฟังก์ชันคำนวณ
+src/store/        state กลาง (ผู้ใช้ ทัวร์ การจอง)
+supabase/         migration, seed และ Edge Function
+```
 
-## Join the community
+## ก่อนเปิดให้คนใช้จริง
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- ต่อระบบชำระเงินจริง เช่น Omise ผ่าน Edge Function กับ webhook และไม่เก็บเลขบัตรเอง
+- เปลี่ยนผู้ให้บริการแผ่นแผนที่บนเว็บ เพราะ OpenStreetMap ห้ามใช้กับแอปที่มีผู้ใช้เยอะ และใส่ Google Maps API key ให้ Android
+- ตั้งค่าแจ้งเตือน (Edge Function, Resend, `eas init`) แล้วทดสอบบนเครื่องจริง
+- ทดสอบให้ครบทั้งรอบด้วยบัญชีจริง ตั้งแต่สมัครเอเจนซีจนถึงโอนเงิน (รายการทดสอบอยู่ใน HANDOFF หัวข้อ 8)
+- สร้างแอปด้วย EAS (`npx eas-cli@latest build`) แล้วส่งขึ้น App Store และ Play Store

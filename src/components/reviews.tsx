@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { PhotoStrip } from '@/components/review-photos';
 import { Font } from '@/constants/theme';
 import { formatShortThaiDate } from '@/lib/format';
 import {
@@ -108,6 +109,11 @@ export function ReviewItem({
       <Stars value={review.rating} size={14} />
       {tourTitle ? <Text style={styles.tour}>{tourTitle}</Text> : null}
       {review.comment ? <Text style={styles.comment}>{review.comment}</Text> : null}
+      {review.photos && review.photos.length > 0 ? (
+        <View style={styles.photos}>
+          <PhotoStrip photos={review.photos.map((path) => ({ path, caption: review.reviewer_name }))} />
+        </View>
+      ) : null}
       {review.reply ? <ReviewReply reply={review.reply} at={review.replied_at} agencyName={agencyName} /> : null}
 
       {canReport && !reporting && (
@@ -127,7 +133,7 @@ export function ReviewItem({
         <View style={styles.reportBox}>
           <Text style={styles.reportTitle}>รีวิวนี้ไม่เหมาะสมเพราะ</Text>
           <View style={styles.reasons}>
-            {REPORT_REASONS.map((r) => {
+            {REPORT_REASONS.filter((r) => r !== 'bad_photo' || (review.photos?.length ?? 0) > 0).map((r) => {
               const on = reason === r;
               return (
                 <Pressable
@@ -180,6 +186,7 @@ const useStyles = makeStyles((C) =>
     date: { fontFamily: Font.regular, fontSize: 12, color: C.muted },
     tour: { fontFamily: Font.medium, fontSize: 12, color: C.muted },
     comment: { fontFamily: Font.regular, fontSize: 14, lineHeight: 22, color: C.body },
+    photos: { marginTop: 6 },
     reply: { marginTop: 6, padding: 12, borderRadius: 14, backgroundColor: C.surfaceMuted, gap: 2 },
     replyHead: { fontFamily: Font.semi, fontSize: 12, color: C.muted },
     replyText: { fontFamily: Font.regular, fontSize: 14, lineHeight: 22, color: C.body },

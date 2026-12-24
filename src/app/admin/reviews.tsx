@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AdminScreen, Banner, Card, ChipGroup, FormField, SmallButton } from '@/components/admin-ui';
+import { PhotoStrip } from '@/components/review-photos';
 import { ReviewReply, Stars } from '@/components/reviews';
 import { ADMIN } from '@/constants/routes';
 import { Font } from '@/constants/theme';
@@ -138,6 +139,7 @@ function ReviewCard(props: {
       </View>
       <Stars value={r.rating} size={14} />
       {r.comment ? <Text style={styles.comment}>{r.comment}</Text> : <Text style={styles.muted}>(ให้คะแนนอย่างเดียว)</Text>}
+      {r.photos && r.photos.length > 0 ? <PhotoStrip photos={r.photos.map((path) => ({ path }))} /> : null}
 
       {props.reports.length > 0 && (
         <View style={styles.reports}>
@@ -200,6 +202,15 @@ function ReviewCard(props: {
               onPress={() => run(() => moderateReview(r.id, 'remove'))}
             />
           </>
+        )}
+        {props.platform && !editing && !r.hidden && (r.photos?.length ?? 0) > 0 && (
+          <SmallButton
+            title="เอารูปออก"
+            variant="danger"
+            confirm="แตะอีกครั้งเพื่อเอารูปออก"
+            disabled={busy}
+            onPress={() => run(() => moderateReview(r.id, 'remove_photos'))}
+          />
         )}
         {props.platform && !editing && r.hidden && (
           <SmallButton title="แสดงอีกครั้ง" disabled={busy} onPress={() => run(() => moderateReview(r.id, 'restore'))} />

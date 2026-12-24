@@ -49,5 +49,6 @@ export const MOCK_BOOKINGS: Booking[] = [
     total: 11000,
     status: 'ชำระแล้ว',
     createdAt: Date.parse('2026-10-20T08:00:00Z'),
+    checkedInAt: Date.parse('2026-11-18T01:00:00Z'),
   },
 ];

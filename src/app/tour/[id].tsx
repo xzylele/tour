@@ -7,6 +7,7 @@ import { AgencyAvatar } from '@/components/agency-avatar';
 import { DealBadge } from '@/components/deal-badge';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
+import { PhotoStrip } from '@/components/review-photos';
 import { ReviewItem, Stars } from '@/components/reviews';
 import { TourGallery } from '@/components/tour-gallery';
 import { HOME } from '@/constants/routes';
@@ -56,6 +57,10 @@ export default function TourDetailScreen() {
     };
   }, [id, tour?.reviews]);
   const reviewList = reviews?.tourId === id ? reviews.list : [];
+  const [photosOnly, setPhotosOnly] = useState(false);
+  const travellerPhotos = reviewList.flatMap((r) => (r.photos ?? []).map((path) => ({ path, caption: r.reviewer_name })));
+  const withPhotos = reviewList.filter((r) => (r.photos?.length ?? 0) > 0).length;
+  const shownReviews = photosOnly ? reviewList.filter((r) => (r.photos?.length ?? 0) > 0) : reviewList;
 
   if (!tour) {
     return (
@@ -244,10 +249,33 @@ export default function TourDetailScreen() {
                 </View>
               )}
             </View>
+            {travellerPhotos.length > 0 && (
+              <View style={styles.photoBlock}>
+                <Text style={styles.photoTitle}>รูปจากนักเดินทางจริง ({travellerPhotos.length})</Text>
+                <PhotoStrip photos={travellerPhotos} size={96} label="รูปจากนักเดินทาง" />
+              </View>
+            )}
+            {withPhotos > 0 && withPhotos < reviewList.length && (
+              <View style={styles.reviewFilter} accessibilityRole="radiogroup" accessibilityLabel="กรองรีวิว">
+                {[
+                  { on: !photosOnly, label: `ทั้งหมด (${reviewList.length})`, set: false },
+                  { on: photosOnly, label: `มีรูป (${withPhotos})`, set: true },
+                ].map((f) => (
+                  <Pressable
+                    key={f.label}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: f.on }}
+                    onPress={() => setPhotosOnly(f.set)}
+                    style={[styles.filterChip, f.on && styles.filterChipOn]}>
+                    <Text style={[styles.filterText, f.on && styles.filterTextOn]}>{f.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             {reviewList.length === 0 ? (
               <Text style={styles.body}>ยังไม่มีรีวิว ผู้ที่เดินทางกับทัวร์นี้แล้วรีวิวได้ที่หน้า ทริปของฉัน</Text>
             ) : (
-              reviewList.map((r) => <ReviewItem key={r.id} review={r} agencyName={tour.agency?.name} />)
+              shownReviews.map((r) => <ReviewItem key={r.id} review={r} agencyName={tour.agency?.name} />)
             )}
           </View>
         </View>
@@ -444,6 +472,21 @@ const useStyles = makeStyles((C) => StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  photoBlock: { gap: 8 },
+  photoTitle: { fontFamily: Font.semi, fontSize: 14, color: C.text },
+  reviewFilter: { flexDirection: 'row', gap: 8 },
+  filterChip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.track,
+    backgroundColor: C.surface,
+    justifyContent: 'center',
+  },
+  filterChipOn: { backgroundColor: C.selectedBg, borderColor: C.selectedBg },
+  filterText: { fontFamily: Font.medium, fontSize: 13, color: C.text },
+  filterTextOn: { color: C.selectedFg },
   reviewScore: {
     flexDirection: 'row',
     alignItems: 'center',

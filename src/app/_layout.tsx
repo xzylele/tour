@@ -78,6 +78,7 @@ function RootStack() {
         <Stack.Screen name="travellers/[id]" />
         <Stack.Screen name="invite" />
         <Stack.Screen name="membership" />
+        <Stack.Screen name="passport" />
         <Stack.Screen name="gifts/index" />
         <Stack.Screen name="gifts/new" />
         <Stack.Screen name="gifts/[id]" />

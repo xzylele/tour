@@ -37,6 +37,7 @@ export default function ProfileScreen() {
   const { data: membership } = useMembership();
   const today = todayIso();
   const upcoming = bookings.filter((b) => b.status !== 'ยกเลิก' && b.departure >= today).length;
+  const stampCount = bookings.filter((b) => b.status === 'ชำระแล้ว' && b.checkedInAt).length;
 
   return (
     <View style={styles.screen}>
@@ -94,6 +95,14 @@ export default function ProfileScreen() {
             value={upcoming > 0 ? `กำลังจะไป ${upcoming}` : undefined}
             onPress={() => router.navigate('/trips')}
           />
+          {(user || !configured) && (
+            <MenuRow
+              icon="compass"
+              label="พาสปอร์ตนักเดินทาง"
+              value={stampCount > 0 ? `${stampCount} แสตมป์` : undefined}
+              onPress={() => router.push('/passport')}
+            />
+          )}
           {configured && user && (
             <MenuRow
               icon="chat"
